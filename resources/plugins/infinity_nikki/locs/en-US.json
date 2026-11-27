@@ -1,0 +1,11 @@
+{
+  "infinityNikki": "Infinity Nikki",
+  "channel": {
+    "paper": "Chinese",
+    "paperGlobal": "International",
+    "taptap": "TapTap",
+    "bilibili": "bilibili",
+    "steam": "Steam"
+  },
+  "addedCustomAccountFormatError": "The uid format is incorrect. It should be in the form of 9 digits."
+}

@@ -1,14 +1,15 @@
 {
-  "uuid": "infinity-nikki-uuid",
+  "uuid": "2cdb3eb6-a16c-442a-ad52-e27f1b8843e7",
   "name": {
-    "text": "name a"
+    "zh-CN": "无限暖暖相册"
   },
   "description": {
-    "text": "desc "
+    "text": "无限暖暖相册插件"
   },
+  "icon": "icons/infinity_nikki.png",
   "version": 1,
   "app_version": 1,
-  "platforms": ["Windows"],
+  "platforms": ["Windows", "MacOS", "Android"],
  
   "script_info": {
     "JS": {

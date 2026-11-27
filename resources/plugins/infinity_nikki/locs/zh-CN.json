@@ -1,0 +1,11 @@
+{
+  "infinityNikki": "无限暖暖",
+  "channel": {
+    "paper": "国服",
+    "paperGlobal": "国际服",
+    "taptap": "TapTap",
+    "bilibili": "bilibili",
+    "steam": "Steam"
+  },
+  "addedCustomAccountFormatError": "uid格式错误。应为9位数字格式"
+}
