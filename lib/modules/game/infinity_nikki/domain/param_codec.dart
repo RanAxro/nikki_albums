@@ -71,19 +71,23 @@ abstract class InfinityNikkiParamCodec{
       return fromCache(path);
     }
 
-    final MediaKey key = uid == null ? MediaKey.cameraParam() : MediaKey.fromStr(uid);
+    try{
+      final MediaKey key = uid == null ? MediaKey.cameraParam() : MediaKey.fromStr(uid);
 
-    final MediaCustomData result = mediaDeFileUncheckedSync(
-      paramType: paramType,
-      path: path,
-      key: key,
-    );
+      final MediaCustomData result = mediaDeFileUncheckedSync(
+        paramType: paramType,
+        path: path,
+        key: key,
+      );
 
-    if(cache){
-      setCache(path, result);
+      if(cache){
+        setCache(path, result);
+      }
+
+      return result;
+    }catch(e){
+      return null;
     }
-
-    return result;
   }
 
   static Future<void> decodeFilesUncheckedStream(MediaParamType paramType, List<String> paths, {String? uid, bool cache = true, void Function(String, MediaCustomData?)? callback}) async{

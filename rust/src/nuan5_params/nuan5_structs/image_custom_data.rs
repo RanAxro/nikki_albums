@@ -149,12 +149,15 @@ pub struct ClockGamePlugin{
 #[derive(Serialize, Deserialize)]
 pub struct EditPhotoHandler{
   #[serde(rename = "editState")]
+  #[serde(default)]
   pub edit_state: bool,
 
   #[serde(rename = "hasSticker")]
+  #[serde(default)]
   pub has_sticker: bool,
 
   #[serde(rename = "hasText")]
+  #[serde(default)]
   pub has_text: bool,
 }
 
