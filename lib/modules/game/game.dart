@@ -381,7 +381,7 @@ class Game extends ChangeNotifier with AlbumPath {
   AlbumType get selectedAlbum => _album.type;
 
   set selectedAlbum(AlbumType newType) {
-    if (selectedAlbum == newType) return;
+    // if (selectedAlbum == newType) return;
 
     _album.dispose();
     _album = AlbumManager(
