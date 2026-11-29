@@ -12,7 +12,7 @@ use std::process::exit;
 use crate::utils::*;
 
 
-const VERSION: usize = 31;
+const VERSION: usize = 32;
 
 
 #[derive(Embed)]
