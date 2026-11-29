@@ -186,7 +186,7 @@ pub struct NormalPhotoInfo{
   pub photo_mode: i8,
 
   #[serde(rename = "PlaceableObjIDs")]
-  pub placeable_obj_ids: AdaptiveArray<String>,
+  pub placeable_obj_ids: AdaptiveArray<i32>,
 
   #[serde(rename = "WindIntensity")]
   pub wind_intensity: i8,

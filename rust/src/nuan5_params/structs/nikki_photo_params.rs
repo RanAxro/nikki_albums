@@ -72,7 +72,7 @@ pub struct RichCameraParams{
 #[derive(Clone)]
 pub enum RichCameraParamsMomoHidden{
   Enable,
-  Disable {
+  Disable{
     momo_pose: i64,
     momo_pose_time: f64,
     horizontal: f64,
