@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use serde::{Serialize, Deserialize};
 use rust_lib_nikki_albums_macro::with_transform_fields;
+use serde_with::{serde_as, DefaultOnError};
 use crate::serde_nuan5_json::ext_type::*;
 
 #[derive(Clone)]
+#[serde_as]
 #[derive(Serialize, Deserialize)]
 pub struct NikkiPhotoCustomData{
   #[serde(rename = "EditPhotoHandler")]
@@ -12,6 +14,8 @@ pub struct NikkiPhotoCustomData{
 
   #[serde(rename = "InteractivePhoto")]
   #[serde(skip_serializing_if = "Option::is_none")]
+  #[serde(default)]
+  #[serde_as(as = "DefaultOnError")]
   pub interactive_photo: Option<IdMap<bool>>,
 
   #[serde(rename = "MultiPlayerHandler")]
