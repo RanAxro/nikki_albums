@@ -59,6 +59,12 @@ Join our group to share usage tips with fellow players, report encountered issue
 ***
 
 # Changelog
+
+## v3.013.01
+1. Fixed the bug where some images couldn't parse parameters.
+2. Fixed the bug where the page didn't respond after switching accounts.
+3. Fixed the bug where the filtering function was unavailable in certain situations.
+
 ## v3.013
 1. Add new photo albums for Infinite Warm 3.0: "Artistic Sketching", "Warm ID Photos", "Random Daily"
 2. Support for customizing accessory parameters in game settings
