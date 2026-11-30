@@ -1,5 +1,5 @@
 const config = {
-	"v3.013": {
+	"v3.013.01": {
 		"releaseDate": "2026-11-30",
 		"description": {
 			"de": "1. Fehler behoben, bei dem einige Bilder keine Parameter analysieren konnten\n2. Fehler behoben, bei dem die Seite nach dem Kontowechsel nicht reagierte\n3. Fehler behoben, bei dem die Filterfunktion in einigen Fällen nicht verfügbar war",
@@ -83,7 +83,7 @@ const config = {
 				"system": "system_windows",
 				"type": "type_1",
 				"suffix": "suffix_zip",
-				"link": "https://file-nikki.ranaxro.com/app/v3.013/Nikki%20Albums-v3.013-MacOS-arm64.zip"
+				"link": "https://file-nikki.ranaxro.com/app/v3.013/Nikki%20Albums-v3.013-Windows-x64.zip"
 			}
 		]
 	},
