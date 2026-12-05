@@ -53,6 +53,12 @@ const config = {
 				"type": "type_1",
 				"suffix": "suffix_zip",
 				"link": "https://nuan5.oss-cn-shenzhen.aliyuncs.com/files/app/v3.013.01/Nikki%20Albums-v3.013.01-Windows-x64.zip"
+			},
+			{
+				"system": "system_windows",
+				"type": "type_2",
+				"suffix": "suffix_zip",
+				"link": "https://nuan5.oss-cn-shenzhen.aliyuncs.com/files/app/v3.013.01/Nikki%20Albums-v3.013.01-Windows-x64-release.zip"
 			}
 		]
 	},
