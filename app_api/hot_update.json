@@ -1,7 +1,7 @@
 [
   {
     "id": "infinity_nikki",
-    "versionId": "20831175-11d7-4c1a-8e81-b11391317cbc",
+    "versionId": "e367a22b-bdea-4256-a9d8-bc5449f61d24",
     "files": [
       {
         "path": "en-US.bin",
@@ -47,7 +47,7 @@
   },
   {
     "id": "nuan5_database",
-    "versionId": "5db41b98-8a05-4ff8-a6fd-bed301c2a2d1",
+    "versionId": "b12d2d4b-98e0-4455-951c-d633933b164b",
     "files": [
       {
         "path": "v1.db",
