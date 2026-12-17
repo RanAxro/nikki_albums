@@ -708,6 +708,14 @@ TreeNode genNikkiParams(NikkiParams params){
         //   ),
         // ],
       ),
+      if(kDebugMode)
+        TreeNode(
+          title: trText("loc"),
+          message: params.loc.toString(),
+          onClick: (context){
+            copyTextToClipboard("(${params.loc.$1}, ${params.loc.$2})");
+          }
+        ),
       // TreeNode(
       //   title: trText("loc"),
       //   message: params.loc.toString(),
