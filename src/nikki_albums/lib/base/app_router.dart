@@ -1,20 +1,28 @@
 
+import "app_state.dart";
+import "package:nikki_albums/modules/frame/presentation/header/header_windows.dart";
+import "package:nikki_albums/modules/frame/presentation/nav/nav_desktop.dart";
+import "package:nikki_albums/modules/game/presentation/game_selector.dart";
+import "package:nikki_albums/modules/media_library/presentation/media_viewer.dart";
 import "package:nikki_albums/ui/album_manager/album.dart";
 import "package:nikki_albums/ui/plugin.dart";
 import "package:nikki_albums/ui/bootstrap.dart";
 import "package:nikki_albums/ui/home.dart";
-import "../modules/frame/presentation/header/header_windows.dart";
-import "../modules/frame/presentation/nav/nav_desktop.dart";
+import "package:nikki_albums/ui/setting.dart";
+import "package:nikki_albums/gen/rust/config/game.dart";
 
-import "package:flutter/material.dart";
+import "package:flutter/widgets.dart";
+
+import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:forui/forui.dart";
 import "package:go_router/go_router.dart";
-
 
 
 abstract final class AppRoutes{
   static const String bootstrap = "/bootstrap";
   static const String bootstrapName = "bootstrap";
+  static const String mediaViewer = "/media_viewer";
+  static const String mediaViewerName = "media_viewer";
   static const String home = "/";
   static const String homeName = "home";
   static const String albumManagerAlbum = "/album_manager/album";
@@ -53,25 +61,17 @@ final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   initialLocation: AppRoutes.bootstrap,
   debugLogDiagnostics: true,
-  routes: [
+  routes: <RouteBase>[
     ShellRoute(
-      builder: (context, state, child){
+      builder: (BuildContext context, GoRouterState state, Widget child){
         return FScaffold(
           scaffoldStyle: .delta(
             childPadding: .value(.zero),
           ),
-          header: Builder(
-            builder: (BuildContext context){
-              return ColoredBox(
-                color: context.theme.colors.muted,
-                child: WindowsTitleBar(),
-              );
-            },
-          ),
           child: child,
         );
       },
-      routes: [
+      routes: <RouteBase>[
         /// 启动页
         GoRoute(
           path: AppRoutes.bootstrap,
@@ -82,9 +82,48 @@ final GoRouter appRouter = GoRouter(
         ),
         StatefulShellRoute.indexedStack(
           builder: (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell){
-            return MainShell(navigationShell: navigationShell);
+            return WindowsClientArea(
+              prefix: [
+                GameSelectorPopoverMenu(
+                  builder: (_, controller, _) => GameSelectorButton(controller: controller),
+                ),
+              ],
+              suffix: [
+
+              ],
+              child: MainShell(navigationShell: navigationShell),
+            );
           },
           branches: appShellRoutes,
+        ),
+        GoRoute(
+          path: AppRoutes.mediaViewer,
+          name: AppRoutes.mediaViewerName,
+          pageBuilder: (context, state){
+            final extra = state.extra as MediaViewerRouteExtra;
+            return CustomTransitionPage<void>(
+              key: state.pageKey,
+              child: MediaViewerWindow.byRouteExtra(
+                extra,
+              ),
+              transitionDuration: const Duration(milliseconds: 260),
+              reverseTransitionDuration: const Duration(milliseconds: 220),
+              transitionsBuilder: (context, animation, secondaryAnimation, child){
+                final CurvedAnimation curvedAnimation = CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutCubic,
+                  reverseCurve: Curves.easeInCubic,
+                );
+                return FadeTransition(
+                  opacity: curvedAnimation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.92, end: 1.0).animate(curvedAnimation),
+                    child: child,
+                  ),
+                );
+              },
+            );
+          },
         ),
       ],
     ),
@@ -95,7 +134,7 @@ final GoRouter appRouter = GoRouter(
   },
 );
 
-final List<StatefulShellBranch> appShellRoutes = [
+final List<StatefulShellBranch> appShellRoutes = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: [
       GoRoute(
@@ -136,6 +175,17 @@ final List<StatefulShellBranch> appShellRoutes = [
         name: AppRoutes.pluginName,
         builder: (BuildContext context, GoRouterState state){
           return PluginPage();
+        },
+      ),
+    ],
+  ),
+  StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: AppRoutes.settings,
+        name: AppRoutes.settingsName,
+        builder: (BuildContext context, GoRouterState state){
+          return SettingPage();
         },
       ),
     ],

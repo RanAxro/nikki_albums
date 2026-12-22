@@ -1,5 +1,6 @@
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
+import "package:nikki_albums/modules/frame/presentation/header/header_windows.dart";
 import "package:nikki_albums/utils/extension.dart";
 
 import "../domain/item.dart";
@@ -151,6 +152,66 @@ class MediaViewer<T extends MediaItem> extends StatelessWidget{
           ),
         ],
       ),
+    );
+  }
+}
+
+class MediaViewerWindow<T extends MediaItem> extends StatelessWidget{
+  final MediaViewerController<T> controller;
+  final String Function(T)? heroTag;
+  final ui.Image? Function(T)? thumbnail;
+
+  const MediaViewerWindow({
+    super.key,
+    required this.controller,
+    this.heroTag,
+    this.thumbnail,
+  });
+
+  factory byRouteExtra(MediaViewerRouteExtra<T> extra){
+    return MediaViewerWindow<T>(
+      controller: extra.controller,
+      heroTag: extra.heroTag,
+      thumbnail: extra.thumbnail,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context){
+    return Stack(
+      children: [
+        MediaViewer<T>(
+          controller: controller,
+          heroTag: heroTag,
+          thumbnail: thumbnail,
+        ),
+
+        Positioned(
+          left: 0,
+          top: 0,
+          right: 0,
+          height: titleBarHeight,
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: .blur(sigmaX: 20, sigmaY: 20),
+              child: SizedBox.expand(),
+            ),
+          ),
+        ),
+
+        Builder(
+          builder: (BuildContext context){
+            return ColoredBox(
+              color: context.theme.colors.muted.withValues(alpha: 0.5),
+              child: WindowsTitleBar(
+                logo: false,
+                topButton: false,
+              ),
+            );
+          },
+        ),
+
+      ],
     );
   }
 }

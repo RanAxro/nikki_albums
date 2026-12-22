@@ -1,11 +1,13 @@
 
 import "../../domain/state.dart";
 import "../../domain/window_controller.dart";
+import "package:nikki_albums/base/app_state.dart";
+import "package:nikki_albums/gen/rust/config/game.dart";
 import "package:nikki_albums/gen/app_icons.dart";
 
 import "package:flutter/widgets.dart";
 
-import "package:flutter_riverpod/flutter_riverpod.dart";
+import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:forui/forui.dart";
 import "package:window_manager/window_manager.dart";
 
@@ -13,15 +15,26 @@ import "package:window_manager/window_manager.dart";
 const double titleBarHeight = 46;
 const double titleBarButtonHeight = 36;
 
-class WindowsTitleBar extends StatelessWidget{
-  const WindowsTitleBar({super.key});
+class WindowsTitleBar extends ConsumerWidget{
+  final bool logo;
+  final bool topButton;
+  final List<Widget>? prefix;
+  final List<Widget>? suffix;
+
+  const WindowsTitleBar({
+    super.key,
+    this.logo = true,
+    this.topButton = true,
+    this.prefix,
+    this.suffix,
+  });
 
   @override
-  Widget build(BuildContext context){
+  Widget build(BuildContext context, WidgetRef ref){
     return SizedBox(
       height: titleBarHeight,
       child: Stack(
-        children: [
+        children: <Widget>[
           const Positioned.fill(
             child: DragToMoveArea(
               child: SizedBox(),
@@ -29,20 +42,26 @@ class WindowsTitleBar extends StatelessWidget{
           ),
 
           Row(
-            children: [
-              IgnorePointer(
-                ignoring: true,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  width: 50,
-                  height: titleBarHeight,
-                  child: Image.asset("assets/logo/nikkialbums.webp"),
+            children: <Widget>[
+              if(logo)
+                IgnorePointer(
+                  ignoring: true,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    width: 50,
+                    height: titleBarHeight,
+                    child: Image.asset("assets/logo/nikkialbums.webp"),
+                  ),
                 ),
-              ),
+
+              ...?prefix,
 
               const Expanded(child: SizedBox()),
 
-              const TopWindowButton(),
+              ...?suffix,
+
+              if(topButton)
+                const TopWindowButton(),
 
               WindowControlsButton(
                 onPress: (){
@@ -77,6 +96,45 @@ class WindowsTitleBar extends StatelessWidget{
           ),
         ],
       ),
+    );
+  }
+}
+
+class WindowsClientArea extends StatelessWidget{
+  final bool logo;
+  final bool topButton;
+  final List<Widget>? prefix;
+  final List<Widget>? suffix;
+  final Widget child;
+
+  const WindowsClientArea({
+    super.key,
+    this.logo = true,
+    this.topButton = true,
+    this.prefix,
+    this.suffix,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context){
+    return Column(
+      children: <Widget>[
+        Builder(
+          builder: (BuildContext context){
+            return ColoredBox(
+              color: context.theme.colors.muted,
+              child: WindowsTitleBar(
+                logo: logo,
+                topButton: topButton,
+                prefix: prefix,
+                suffix: suffix,
+              ),
+            );
+          },
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 }
@@ -150,6 +208,42 @@ class WindowControlsButton extends StatelessWidget{
       },
       onPress: onPress,
       child: child,
+    );
+  }
+}
+
+
+
+class GameSelectorButton extends ConsumerWidget{
+  final FPopoverController controller;
+
+  const GameSelectorButton({
+    super.key,
+    required this.controller,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref){
+    final DeviceGameSession? deviceGameSession = ref.watch(appStateProvider.select((p) => p.selectedDeviceGame));
+
+    String account = "Open popover";
+    // if(gameSession != null){
+    //   final PluginManager manager = ref.watch(pluginManagerProvider);
+    //   final String pluginUuid = GameHelper.getUuidByUniqueId(gameSession.game.uniqueId);
+    //   final PluginRunner runner = manager.getInstanceRunnerByUuid(pluginUuid);
+    //   runner.getAccountName(NNativeFileSystem.connect(gameSession.game.installPath), gameSession.game, gameSession.account);
+    // }
+
+    return FButton(
+      variant: .outline,
+      size: .sm,
+      mainAxisSize: .min,
+      onPress: controller.toggle,
+      child: Row(
+        children: [
+          Text(deviceGameSession?.account ?? 'Open popover'),
+        ],
+      ),
     );
   }
 }

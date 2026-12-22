@@ -8,17 +8,19 @@ import "video_item_view.dart";
 import "unsupported_item_view.dart";
 import "../../domain/item.dart";
 import "../../domain/thumbnail.dart";
+import "package:nikki_albums/modules/frame/presentation/header/header_windows.dart";
 import "package:nikki_albums/ui/common/common.dart";
 import "package:nikki_albums/utils/extension.dart";
 
 import "package:flutter/widgets.dart";
 import "dart:ui" as ui;
 
+import "package:flutter_hooks/flutter_hooks.dart";
 import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:mime/mime.dart";
 
 
-abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
+abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget {
   static MediaItemView<T> byExtension<T extends MediaItem>({
     Key? key,
     required T? item,
@@ -66,19 +68,38 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
       return Text("null");
     }
 
-    final Widget child = Stack(
-      children: <Widget>[
-        Positioned.fill(
-          child: buildThumbnail(context, ref, item!),
-        ),
-        if(useCover && item!.coverPath != null)
-          Positioned.fill(
-            child: buildCover(context, ref, item!),
+    final Widget child = HookBuilder(
+      builder: (BuildContext context){
+        final TransformationController controller = useMemoized(
+          TransformationController.new,
+          <Object?>[item],
+        );
+        useEffect(() => controller.dispose, <Object?>[controller]);
+
+        return Padding(
+          padding: const EdgeInsets.only(top: titleBarHeight),
+          child: SilkyInteractiveViewer(
+            transformationController: controller,
+            clipBehavior: Clip.none,
+            minScale: 1,
+            maxScale: 8,
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: buildThumbnail(context, ref, item!),
+                ),
+                if(useCover && item!.coverPath != null)
+                  Positioned.fill(
+                    child: buildCover(context, ref, item!),
+                  ),
+                Positioned.fill(
+                  child: buildMedia(context, ref, item!),
+                ),
+              ],
+            ),
           ),
-        Positioned.fill(
-          child: buildMedia(context, ref, item!),
-        ),
-      ],
+        );
+      },
     );
     if(heroTag == null){
       return child;
