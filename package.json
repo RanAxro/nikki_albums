@@ -1,5 +1,6 @@
 {
   "scripts": {
-    "build:icons": "node scripts/build_icons/build_icons.mjs"
+    "build:icons": "node scripts/build_icons/build_icons.mjs",
+    "generate:locale-keys": "node scripts/generate_locale_keys.mjs"
   }
 }
