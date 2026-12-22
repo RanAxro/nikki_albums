@@ -41,6 +41,7 @@ dependencies:
   hooks_riverpod: ^3.5.0
   go_router: ^18.1.0
   animated_reorderable_list: ^1.3.0
+  silky_scroll: ^2.7.0
 
   easy_localization: ^3.0.8
   multi_split_view: ^3.6.1

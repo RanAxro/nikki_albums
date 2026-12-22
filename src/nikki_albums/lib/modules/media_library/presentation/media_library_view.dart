@@ -1,5 +1,6 @@
 
 import "../domain/item.dart";
+import "package:nikki_albums/ui/common/common.dart";
 
 import "package:flutter/widgets.dart";
 import "package:flutter/gestures.dart";
@@ -50,38 +51,42 @@ class MediaLibraryView<T extends MediaItem> extends ConsumerWidget{
 
   @override
   Widget build(BuildContext context, WidgetRef ref){
-    return CustomScrollView(
-      scrollDirection: scrollDirection,
-      reverse: reverse,
-      controller: controller,
-      primary: primary,
-      physics: physics,
-      scrollBehavior: scrollBehavior,
-      restorationId: restorationId,
-      keyboardDismissBehavior: keyboardDismissBehavior,
-      dragStartBehavior: dragStartBehavior,
-      clipBehavior: clipBehavior,
-      shrinkWrap: shrinkWrap,
-      slivers: <Widget>[
-        SliverPadding(
-          padding: padding ?? EdgeInsets.zero,
-          sliver: ReorderableAnimatedListImpl<T>.grid(
-            items: items,
-            itemBuilder: (BuildContext context, int index){
-              final T item = items[index];
-              return SizedBox.expand(
-                key: ValueKey<Object?>(itemKey(item)),
-                child: builder(context, item),
-              );
-            },
-            sliverGridDelegate: sliverGridDelegate,
-            enterTransition: <AnimationEffect<double>>[FadeIn(), ScaleIn()],
-            exitTransition: <AnimationEffect<double>>[FadeIn(), ScaleIn()],
-            scrollDirection: Axis.vertical,
-            isSameItem: (T a, T b) => itemKey(a) == itemKey(b),
-          ),
-        ),
-      ],
+    return AppSilkyScroll(
+      builder: (BuildContext context, ScrollController controller, ScrollPhysics physics, PointerDeviceKind? pointerDeviceKind){
+        return CustomScrollView(
+          scrollDirection: scrollDirection,
+          reverse: reverse,
+          controller: controller,
+          primary: primary,
+          physics: physics,
+          scrollBehavior: scrollBehavior,
+          restorationId: restorationId,
+          keyboardDismissBehavior: keyboardDismissBehavior,
+          dragStartBehavior: dragStartBehavior,
+          clipBehavior: clipBehavior,
+          shrinkWrap: shrinkWrap,
+          slivers: <Widget>[
+            SliverPadding(
+              padding: padding ?? EdgeInsets.zero,
+              sliver: ReorderableAnimatedListImpl<T>.grid(
+                items: items,
+                itemBuilder: (BuildContext context, int index){
+                  final T item = items[index];
+                  return SizedBox.expand(
+                    key: ValueKey<Object?>(itemKey(item)),
+                    child: builder(context, item),
+                  );
+                },
+                sliverGridDelegate: sliverGridDelegate,
+                enterTransition: <AnimationEffect<double>>[FadeIn(), ScaleIn()],
+                exitTransition: <AnimationEffect<double>>[FadeIn(), ScaleIn()],
+                scrollDirection: Axis.vertical,
+                isSameItem: (T a, T b) => itemKey(a) == itemKey(b),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -134,22 +139,26 @@ class MediaLibraryViewWithHeader<H, T extends MediaItem> extends ConsumerWidget{
 
   @override
   Widget build(BuildContext context, WidgetRef ref){
-    return CustomScrollView(
-      scrollDirection: scrollDirection,
-      reverse: reverse,
-      controller: controller,
-      primary: primary,
-      physics: physics,
-      scrollBehavior: scrollBehavior,
-      restorationId: restorationId,
-      keyboardDismissBehavior: keyboardDismissBehavior,
-      dragStartBehavior: dragStartBehavior,
-      clipBehavior: clipBehavior,
-      shrinkWrap: shrinkWrap,
-      slivers: <Widget>[
-        for(final MapEntry<H, List<T>> entry in items.entries)
-          _buildSection(entry.key, entry.value),
-      ],
+    return AppSilkyScroll(
+      builder: (BuildContext context, ScrollController controller, ScrollPhysics physics, PointerDeviceKind? pointerDeviceKind){
+        return CustomScrollView(
+          scrollDirection: scrollDirection,
+          reverse: reverse,
+          controller: controller,
+          primary: primary,
+          physics: physics,
+          scrollBehavior: scrollBehavior,
+          restorationId: restorationId,
+          keyboardDismissBehavior: keyboardDismissBehavior,
+          dragStartBehavior: dragStartBehavior,
+          clipBehavior: clipBehavior,
+          shrinkWrap: shrinkWrap,
+          slivers: <Widget>[
+            for(final MapEntry<H, List<T>> entry in items.entries)
+              _buildSection(entry.key, entry.value),
+          ],
+        );
+      },
     );
   }
 

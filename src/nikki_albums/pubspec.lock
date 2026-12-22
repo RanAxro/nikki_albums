@@ -1281,6 +1281,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "3.0.0"
+  silky_scroll:
+    dependency: "direct main"
+    description:
+      name: silky_scroll
+      sha256: "5c8135d1b60c1637d2456972b67c11bb0658358be3772f6e244db5e3d04d7e59"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "2.7.0"
   sky_engine:
     dependency: transitive
     description: flutter
