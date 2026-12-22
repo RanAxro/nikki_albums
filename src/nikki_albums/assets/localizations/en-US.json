@@ -20,5 +20,26 @@
       "ascending_order": "Asc",
       "descending_order": "Desc"
     }
+  },
+  "album": {
+    "toolbar": {
+      "select_all": "Select All",
+      "invert_all": "Invert Selection",
+      "deselect_all": "Deselect All",
+      "sorting_and_classification": "Sorting & Classification",
+      "layout": "Layout",
+      "type": "Albums"
+    },
+    "layout_form": {
+      "layout": "Layout",
+      "layout_grid": "Grid",
+      "layout_waterfall_flow": "Waterfall Flow",
+      "grid_aspect_ratio": "Aspect Ratio",
+      "grid_orientation_portrait": "Portrait",
+      "grid_orientation_landscape": "Landscape",
+      "density": "Density",
+      "density_compact": "Compact",
+      "density_spacious": "Spacious"
+    }
   }
 }

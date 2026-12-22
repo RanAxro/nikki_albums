@@ -23,5 +23,23 @@ abstract class  LocaleKeys {
   static const media_library_sorting_and_classification_form_descending_order = 'media_library.sorting_and_classification_form.descending_order';
   static const media_library_sorting_and_classification_form = 'media_library.sorting_and_classification_form';
   static const media_library = 'media_library';
+  static const album_toolbar_select_all = 'album.toolbar.select_all';
+  static const album_toolbar_invert_all = 'album.toolbar.invert_all';
+  static const album_toolbar_deselect_all = 'album.toolbar.deselect_all';
+  static const album_toolbar_sorting_and_classification = 'album.toolbar.sorting_and_classification';
+  static const album_toolbar_layout = 'album.toolbar.layout';
+  static const album_toolbar_type = 'album.toolbar.type';
+  static const album_toolbar = 'album.toolbar';
+  static const album_layout_form_layout = 'album.layout_form.layout';
+  static const album_layout_form_layout_grid = 'album.layout_form.layout_grid';
+  static const album_layout_form_layout_waterfall_flow = 'album.layout_form.layout_waterfall_flow';
+  static const album_layout_form_grid_aspect_ratio = 'album.layout_form.grid_aspect_ratio';
+  static const album_layout_form_grid_orientation_portrait = 'album.layout_form.grid_orientation_portrait';
+  static const album_layout_form_grid_orientation_landscape = 'album.layout_form.grid_orientation_landscape';
+  static const album_layout_form_density = 'album.layout_form.density';
+  static const album_layout_form_density_compact = 'album.layout_form.density_compact';
+  static const album_layout_form_density_spacious = 'album.layout_form.density_spacious';
+  static const album_layout_form = 'album.layout_form';
+  static const album = 'album';
 
 }

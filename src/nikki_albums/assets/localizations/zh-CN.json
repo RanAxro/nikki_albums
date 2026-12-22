@@ -21,5 +21,26 @@
       "ascending_order": "正序",
       "descending_order": "倒序"
     }
+  },
+  "album": {
+    "toolbar": {
+      "select_all": "全选",
+      "invert_all": "反选",
+      "deselect_all": "取消选中",
+      "sorting_and_classification": "排序与分类",
+      "layout": "布局",
+      "type": "相册"
+    },
+    "layout_form": {
+      "layout": "布局",
+      "layout_grid": "网格",
+      "layout_waterfall_flow": "瀑布流",
+      "grid_aspect_ratio": "网格比例",
+      "grid_orientation_portrait": "竖版",
+      "grid_orientation_landscape": "横板",
+      "density": "间距",
+      "density_compact": "紧凑",
+      "density_spacious": "松散"
+    }
   }
 }
