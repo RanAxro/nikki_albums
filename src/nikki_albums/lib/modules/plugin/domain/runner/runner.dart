@@ -78,6 +78,8 @@ abstract class PluginRunner{
 
   Future<List<String>> searchAlbum(NGeneralFileSystem fsHandler, DeviceGame deviceGame, String? account);
 
+  Future<String> getDefaultAlbum(NGeneralFileSystem fsHandler, DeviceGame deviceGame, String? account);
+
   String getAlbumCategory(DeviceGame deviceGame, String? account, String albumType);
 
   TextRule getAlbumCategoryName(DeviceGame deviceGame, String? account, String category);

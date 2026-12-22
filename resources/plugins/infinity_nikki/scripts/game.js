@@ -413,11 +413,8 @@ export function getAlbumCategory(deviceGame, account, albumType){
   return "defaultCategory";
 }
 
-export function getDefaultAlbum(deviceGame, account){
-  return {
-    "category": "momoAlbum",
-    "album_type": "nikkiPhoto",
-  };
+export function getDefaultAlbum(fsHandler, deviceGame, account){
+  return "nikkiPhoto";
 }
 
 export function getAlbumCategoryName(deviceGame, account, category){

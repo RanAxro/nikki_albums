@@ -131,6 +131,18 @@ abstract final class PluginJSBridge{
     return List<String>.from(jsonDecode(result.stringResult));
   }
 
+  static Future<String> getDefaultAlbum(PluginJSRuntime runtime, NGeneralFileSystem fsHandler, DeviceGame deviceGame, String? account) async{
+    final String fsHandlerId = PluginFileSystemHandler.add(fsHandler);
+    final String uuid = GameHelper.getUuidByUniqueId(deviceGame.uniqueId);
+    final String obtainedDeviceGameJson = deviceGame.toObtainedDeviceGame().toJson();
+    final JsEvalResult result = await PluginJSCaller.getDefaultAlbum(runtime, uuid, fsHandlerId, obtainedDeviceGameJson, account);
+    PluginFileSystemHandler.remove(fsHandlerId);
+    if(result.isError){
+      throw PluginScriptMalfunctionedException(scriptType: "JS", error: result.stringResult);
+    }
+    return jsonDecode(result.stringResult);
+  }
+
   static String getAlbumCategory(PluginJSRuntime runtime, DeviceGame deviceGame, String? account, String albumType){
     final String uuid = GameHelper.getUuidByUniqueId(deviceGame.uniqueId);
     final String obtainedDeviceGameJson = deviceGame.toObtainedDeviceGame().toJson();

@@ -91,6 +91,16 @@ abstract final class PluginJSCaller{
     ''');
   }
 
+  static Future<JsEvalResult> getDefaultAlbum(PluginJSRuntime runtime, String uuid, String fsHandlerId, String obtainedDeviceGameJson, String? account){
+    return runtime.evaluate("""
+      (async () => {
+        let fsHandler = new FileSystemHandler(${jsonEncode(fsHandlerId)});
+        const res = await globalThis.__apiBridge.game[${jsonEncode(uuid)}].getDefaultAlbum(fsHandler, ObtainedDeviceGame.from($obtainedDeviceGameJson), ${jsonEncode(account)});
+        return JSON.stringify(res);
+      })();
+    """);
+  }
+
   static JsEvalResult getAlbumCategory(PluginJSRuntime runtime, String uuid, String obtainedDeviceGameJson, String? account, String albumType){
     return runtime.evaluateSync('''
       JSON.stringify(globalThis.__apiBridge.game[${jsonEncode(uuid)}].getAlbumCategory(ObtainedDeviceGame.from($obtainedDeviceGameJson), ${jsonEncode(account)}, ${jsonEncode(albumType)}));

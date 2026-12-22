@@ -49,6 +49,7 @@ importDependentModules().then(modules => {
       "on_add_custom_account": modules.game.onAddCustomAccount,
     },
     "search_album": modules.game.searchAlbum,
+    "getDefaultAlbum": modules.game.getDefaultAlbum,
     "get_album_category": modules.game.getAlbumCategory,
     "get_album_category_name": modules.game.getAlbumCategoryName,
     "get_album_name": modules.game.getAlbumName,

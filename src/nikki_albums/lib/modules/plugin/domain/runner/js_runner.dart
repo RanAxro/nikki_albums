@@ -61,6 +61,11 @@ class PluginJSRunner extends PluginRunner{
   }
 
   @override
+  Future<String> getDefaultAlbum(NGeneralFileSystem fsHandler, DeviceGame deviceGame, String? account){
+    return PluginJSBridge.getDefaultAlbum(_runtime, fsHandler, deviceGame, account);
+  }
+
+  @override
   String getAlbumCategory(DeviceGame deviceGame, String? account, String albumType){
     return PluginJSBridge.getAlbumCategory(_runtime, deviceGame, account, albumType);
   }
