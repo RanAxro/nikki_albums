@@ -7,7 +7,7 @@ import "package:vector_math/vector_math_64.dart";
 import "dart:math" as math;
 
 
-/// An [InteractiveViewer] with exponentially smoothed mouse-wheel zooming.
+/// An [InteractiveViewer] with exponentially smoothed wheel and trackpad zooming.
 class SilkyInteractiveViewer extends StatefulWidget{
   final TransformationController? transformationController;
   final Widget child;
@@ -36,7 +36,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
   static const double _decayLogFactor = 12;
   static const double _snapScaleThreshold = 0.0001;
   static const double _snapTranslationThreshold = 0.05;
-  
+
   late final Ticker _ticker;
   late TransformationController _controller;
   late bool _ownsController;
@@ -44,8 +44,12 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
   bool _applyingMatrix = false;
   late double _targetScale;
   late Offset _targetTranslation;
+  double? _panZoomScale;
+  final Map<int, Offset> _touchPositions = <int, Offset>{};
+  double? _previousTouchDistance;
+  Offset? _previousTouchFocalPoint;
 
-  bool get _usesSmoothMouseWheel{
+  bool get _usesCustomZoom{
     return switch(defaultTargetPlatform){
       TargetPlatform.windows ||
       TargetPlatform.macOS ||
@@ -112,44 +116,142 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
   }
 
   void _onPointerDown(PointerDownEvent event){
-    if(!_usesSmoothMouseWheel || event.kind != PointerDeviceKind.mouse){
+    if(!_usesCustomZoom){
       return;
     }
-    _stopTicker();
-    _syncTargetFromController();
+    if(event.kind == PointerDeviceKind.mouse ||
+        event.kind == PointerDeviceKind.touch){
+      _stopTicker();
+      _syncTargetFromController();
+    }
+    if(event.kind == PointerDeviceKind.touch){
+      _touchPositions[event.pointer] = event.localPosition;
+      _updateTouchBaseline();
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event){
+    if(!_usesCustomZoom ||
+        event.kind != PointerDeviceKind.touch ||
+        !_touchPositions.containsKey(event.pointer)){
+      return;
+    }
+    _touchPositions[event.pointer] = event.localPosition;
+    if(_touchPositions.length != 2){
+      return;
+    }
+
+    final List<Offset> positions = _touchPositions.values.toList(growable: false);
+    final double distance = (positions[0] - positions[1]).distance;
+    final Offset focalPoint = (positions[0] + positions[1]) / 2;
+    final double? previousDistance = _previousTouchDistance;
+    final Offset? previousFocalPoint = _previousTouchFocalPoint;
+    _previousTouchDistance = distance;
+    _previousTouchFocalPoint = focalPoint;
+
+    if(previousDistance == null ||
+        previousFocalPoint == null ||
+        previousDistance <= 0 ||
+        distance <= 0){
+      return;
+    }
+    _transformTargetBy(
+      distance / previousDistance,
+      previousFocalPoint,
+      focalPoint,
+    );
+  }
+
+  void _onPointerUp(PointerEvent event){
+    if(!_touchPositions.containsKey(event.pointer)){
+      return;
+    }
+    _touchPositions.remove(event.pointer);
+    _updateTouchBaseline();
+  }
+
+  void _updateTouchBaseline(){
+    if(_touchPositions.length != 2){
+      _previousTouchDistance = null;
+      _previousTouchFocalPoint = null;
+      return;
+    }
+    final List<Offset> positions = _touchPositions.values.toList(growable: false);
+    _previousTouchDistance = (positions[0] - positions[1]).distance;
+    _previousTouchFocalPoint = (positions[0] + positions[1]) / 2;
   }
 
   void _onPointerSignal(PointerSignalEvent event){
-    if(!_usesSmoothMouseWheel ||
+    if(!_usesCustomZoom ||
         event is! PointerScrollEvent ||
         event.kind != PointerDeviceKind.mouse ||
         event.scrollDelta.dy == 0){
       return;
     }
 
+    final double scaleChange = math.exp(
+      -event.scrollDelta.dy / widget.wheelZoomFactor,
+    );
+    _zoomTargetBy(scaleChange, event.localPosition);
+  }
+
+  void _onPointerPanZoomStart(PointerPanZoomStartEvent event){
+    if(!_usesCustomZoom){
+      return;
+    }
+    _panZoomScale = 1;
+  }
+
+  void _onPointerPanZoomUpdate(PointerPanZoomUpdateEvent event){
+    if(!_usesCustomZoom){
+      return;
+    }
+    final double previousScale = _panZoomScale ?? 1;
+    _panZoomScale = event.scale;
+    if(previousScale <= 0 || !event.scale.isFinite || event.scale <= 0){
+      return;
+    }
+    final double scaleChange = event.scale / previousScale;
+    if((scaleChange - 1).abs() < 0.0001){
+      return;
+    }
+    _zoomTargetBy(scaleChange, event.localPosition);
+  }
+
+  void _onPointerPanZoomEnd(PointerPanZoomEndEvent event){
+    _panZoomScale = null;
+  }
+
+  void _zoomTargetBy(double scaleChange, Offset focalPoint){
+    _transformTargetBy(scaleChange, focalPoint, focalPoint);
+  }
+
+  void _transformTargetBy(
+    double scaleChange,
+    Offset previousFocalPoint,
+    Offset focalPoint,
+  ){
     final Size? viewportSize = context.size;
     if(viewportSize == null){
       return;
     }
-
     final double nextScale = clampDouble(
-      _targetScale * math.exp(-event.scrollDelta.dy / widget.wheelZoomFactor),
+      _targetScale * scaleChange,
       widget.minScale,
       widget.maxScale,
     );
-    final Offset localPosition = event.localPosition;
     final Offset scenePosition = Offset(
-      (localPosition.dx - _targetTranslation.dx) / _targetScale,
-      (localPosition.dy - _targetTranslation.dy) / _targetScale,
+      (previousFocalPoint.dx - _targetTranslation.dx) / _targetScale,
+      (previousFocalPoint.dy - _targetTranslation.dy) / _targetScale,
     );
     final Offset nextTranslation = Offset(
       clampDouble(
-        localPosition.dx - scenePosition.dx * nextScale,
+        focalPoint.dx - scenePosition.dx * nextScale,
         viewportSize.width * (1 - nextScale),
         0,
       ),
       clampDouble(
-        localPosition.dy - scenePosition.dy * nextScale,
+        focalPoint.dy - scenePosition.dy * nextScale,
         viewportSize.height * (1 - nextScale),
         0,
       ),
@@ -228,13 +330,19 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerUp,
+      onPointerCancel: _onPointerUp,
       onPointerSignal: _onPointerSignal,
+      onPointerPanZoomStart: _onPointerPanZoomStart,
+      onPointerPanZoomUpdate: _onPointerPanZoomUpdate,
+      onPointerPanZoomEnd: _onPointerPanZoomEnd,
       child: InteractiveViewer(
         transformationController: _controller,
         clipBehavior: widget.clipBehavior,
         minScale: widget.minScale,
         maxScale: widget.maxScale,
-        scaleEnabled: !_usesSmoothMouseWheel,
+        scaleEnabled: !_usesCustomZoom,
         child: widget.child,
       ),
     );
