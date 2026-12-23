@@ -8,7 +8,6 @@ import "video_item_view.dart";
 import "unsupported_item_view.dart";
 import "../../domain/item.dart";
 import "../../domain/thumbnail.dart";
-import "package:nikki_albums/modules/frame/presentation/header/header_windows.dart";
 import "package:nikki_albums/ui/common/common.dart";
 import "package:nikki_albums/utils/extension.dart";
 
@@ -68,7 +67,19 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget {
       return Text("null");
     }
 
-    final Widget child = HookBuilder(
+    if(heroTag == null){
+      return buildViewer(context, ref, item!);
+    }
+    return Hero(
+      tag: heroTag!,
+      child: buildViewer(context, ref, item!),
+    );
+  }
+
+  bool get useCover => false;
+
+  Widget buildViewer(BuildContext context, WidgetRef ref, T item){
+    return HookBuilder(
       builder: (BuildContext context){
         final TransformationController controller = useMemoized(
           TransformationController.new,
@@ -76,41 +87,29 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget {
         );
         useEffect(() => controller.dispose, <Object?>[controller]);
 
-        return Padding(
-          padding: const EdgeInsets.only(top: titleBarHeight),
-          child: SilkyInteractiveViewer(
-            transformationController: controller,
-            clipBehavior: Clip.none,
-            minScale: 1,
-            maxScale: 8,
-            child: Stack(
-              children: <Widget>[
+        return SilkyInteractiveViewer(
+          transformationController: controller,
+          clipBehavior: Clip.none,
+          minScale: 1,
+          maxScale: 8,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: buildThumbnail(context, ref, item),
+              ),
+              if(useCover && item.coverPath != null)
                 Positioned.fill(
-                  child: buildThumbnail(context, ref, item!),
+                  child: buildCover(context, ref, item),
                 ),
-                if(useCover && item!.coverPath != null)
-                  Positioned.fill(
-                    child: buildCover(context, ref, item!),
-                  ),
-                Positioned.fill(
-                  child: buildMedia(context, ref, item!),
-                ),
-              ],
-            ),
+              Positioned.fill(
+                child: buildMedia(context, ref, item),
+              ),
+            ],
           ),
         );
       },
     );
-    if(heroTag == null){
-      return child;
-    }
-    return Hero(
-      tag: heroTag!,
-      child: child,
-    );
   }
-
-  bool get useCover => false;
 
   Widget buildMedia(BuildContext context, WidgetRef ref, T item);
 

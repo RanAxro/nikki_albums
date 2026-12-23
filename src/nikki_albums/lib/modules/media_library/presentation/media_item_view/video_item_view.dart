@@ -22,12 +22,16 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
   });
 
   @override
-  Widget buildMedia(BuildContext context, WidgetRef ref, T item){
-    return FutureBuilder<FileSystemEntity>(
-      future: item.native(),
+  Widget build(BuildContext context, WidgetRef ref){
+    if(item == null){
+      return Text("null");
+    }
+
+    final Widget child = FutureBuilder<FileSystemEntity>(
+      future: item!.native(),
       builder: (BuildContext context, AsyncSnapshot<FileSystemEntity> snapshot){
         if(snapshot.data == null){
-          return nil;
+          return buildViewer(context, ref, item!, null);
         }
         return HookBuilder(
           builder: (BuildContext context){
@@ -36,46 +40,85 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
               <Object?>[snapshot.data!.path],
             );
 
-            final Future<void> initializationFuture = useMemoized(() => controller.initialize(), <Object?>[controller]);
-            final AsyncSnapshot<void> initializationSnapshot = useFuture(initializationFuture);
+            useEffect(() => controller.dispose, <Object?>[controller]);
 
-            useEffect((){
-              return () => controller.dispose();
-            }, <Object?>[controller]);
-
-            if(!controller.value.isInitialized || initializationSnapshot.connectionState == ConnectionState.none || initializationSnapshot.connectionState == ConnectionState.waiting){
-              return FCircularProgress();
-            }
-            if(initializationSnapshot.hasError){
-              return Text(initializationSnapshot.error.toString());
-            }
-            return Center(
-              child: AspectRatio(
-                aspectRatio: controller.value.aspectRatio,
-                child: Stack(
-                  alignment: .bottomCenter,
-                  children: <Widget>[
-                    VideoPlayer(controller),
-
-                    SizedBox(
-                      height: 46,
-                      child: ClipRect(
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                          child: ColoredBox(
-                            color: context.theme.colors.background.withAlpha(150),
-                            child: VideoItemViewPanel(controller: controller),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
+            return buildViewer(context, ref, item!, controller);
           },
         );
       },
+    );
+
+    if(heroTag == null){
+      return child;
+    }
+    return Hero(
+      tag: heroTag!,
+      child: child,
+    );
+  }
+
+  @override
+  Widget buildViewer(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? controller]){
+    return Column(
+      children: <Widget>[
+        Expanded(
+          child: SilkyInteractiveViewer(
+            clipBehavior: Clip.none,
+            minScale: 1,
+            maxScale: 8,
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: buildThumbnail(context, ref, item),
+                ),
+                if(useCover && item.coverPath != null)
+                  Positioned.fill(
+                    child: buildCover(context, ref, item),
+                  ),
+                Positioned.fill(
+                  child: buildMedia(context, ref, item, controller),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        SizedBox(
+          height: 36,
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: ColoredBox(
+                color: context.theme.colors.background.withAlpha(150),
+                child: controller == null ? const SizedBox.expand() : VideoItemViewPanel(controller: controller),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget buildMedia(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? controller]){
+    if(controller == null){
+      return nil;
+    }
+
+    final Future<void> initializationFuture = useMemoized(() => controller.initialize(), <Object?>[controller]);
+    final AsyncSnapshot<void> initializationSnapshot = useFuture(initializationFuture);
+
+    if(!controller.value.isInitialized || initializationSnapshot.connectionState == ConnectionState.none || initializationSnapshot.connectionState == ConnectionState.waiting){
+      return FCircularProgress();
+    }
+    if(initializationSnapshot.hasError){
+      return Text(initializationSnapshot.error.toString());
+    }
+    return Center(
+      child: AspectRatio(
+        aspectRatio: controller.value.aspectRatio,
+        child: VideoPlayer(controller),
+      ),
     );
   }
 }
