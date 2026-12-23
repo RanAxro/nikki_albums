@@ -57,6 +57,7 @@ dependencies:
   video_player_win: ^3.3.2
   fc_native_video_thumbnail: ^4.0.0
   mime: ^2.1.0
+  open_file: ^4.0.0
 
 
   #  hive: ^2.2.3
