@@ -35,14 +35,14 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
         }
         return HookBuilder(
           builder: (BuildContext context){
-            final VideoPlayerController controller = useMemoized(
+            final VideoPlayerController videoPlayerController = useMemoized(
               () => VideoPlayerController.file(snapshot.data! as File),
               <Object?>[snapshot.data!.path],
             );
 
-            useEffect(() => controller.dispose, <Object?>[controller]);
+            useEffect(() => videoPlayerController.dispose, <Object?>[videoPlayerController]);
 
-            return buildViewer(context, ref, item!, controller);
+            return buildViewer(context, ref, item!, videoPlayerController);
           },
         );
       },
@@ -53,12 +53,24 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
     }
     return Hero(
       tag: heroTag!,
+      flightShuttleBuilder: (
+        BuildContext flightContext,
+        Animation<double> animation,
+        HeroFlightDirection flightDirection,
+        BuildContext fromHeroContext,
+        BuildContext toHeroContext,
+      ){
+        return Padding(
+          padding: const .only(bottom: 36),
+          child: buildThumbnail(context, ref, item!),
+        );
+      },
       child: child,
     );
   }
 
   @override
-  Widget buildViewer(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? controller]){
+  Widget buildViewer(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? videoPlayerController]){
     return Column(
       children: <Widget>[
         Expanded(
@@ -76,7 +88,7 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
                     child: buildCover(context, ref, item),
                   ),
                 Positioned.fill(
-                  child: buildMedia(context, ref, item, controller),
+                  child: buildMedia(context, ref, item, videoPlayerController),
                 ),
               ],
             ),
@@ -90,7 +102,7 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
               filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: ColoredBox(
                 color: context.theme.colors.background.withAlpha(150),
-                child: controller == null ? const SizedBox.expand() : VideoItemViewPanel(controller: controller),
+                child: videoPlayerController == null ? const SizedBox.expand() : VideoItemViewPanel(controller: videoPlayerController),
               ),
             ),
           ),
@@ -100,15 +112,15 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
   }
 
   @override
-  Widget buildMedia(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? controller]){
-    if(controller == null){
+  Widget buildMedia(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? videoPlayerController]){
+    if(videoPlayerController == null){
       return nil;
     }
 
-    final Future<void> initializationFuture = useMemoized(() => controller.initialize(), <Object?>[controller]);
+    final Future<void> initializationFuture = useMemoized(() => videoPlayerController.initialize(), <Object?>[videoPlayerController]);
     final AsyncSnapshot<void> initializationSnapshot = useFuture(initializationFuture);
 
-    if(!controller.value.isInitialized || initializationSnapshot.connectionState == ConnectionState.none || initializationSnapshot.connectionState == ConnectionState.waiting){
+    if(!videoPlayerController.value.isInitialized || initializationSnapshot.connectionState == ConnectionState.none || initializationSnapshot.connectionState == ConnectionState.waiting){
       return FCircularProgress();
     }
     if(initializationSnapshot.hasError){
@@ -116,8 +128,8 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
     }
     return Center(
       child: AspectRatio(
-        aspectRatio: controller.value.aspectRatio,
-        child: VideoPlayer(controller),
+        aspectRatio: videoPlayerController.value.aspectRatio,
+        child: VideoPlayer(videoPlayerController),
       ),
     );
   }

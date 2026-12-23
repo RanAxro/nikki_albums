@@ -19,7 +19,7 @@ import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:mime/mime.dart";
 
 
-abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget {
+abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
   static MediaItemView<T> byExtension<T extends MediaItem>({
     Key? key,
     required T? item,
@@ -81,14 +81,14 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget {
   Widget buildViewer(BuildContext context, WidgetRef ref, T item){
     return HookBuilder(
       builder: (BuildContext context){
-        final TransformationController controller = useMemoized(
-          TransformationController.new,
+        final SilkyInteractiveViewerController controller = useMemoized(
+          SilkyInteractiveViewerController.new,
           <Object?>[item],
         );
         useEffect(() => controller.dispose, <Object?>[controller]);
 
         return SilkyInteractiveViewer(
-          transformationController: controller,
+          controller: controller,
           clipBehavior: Clip.none,
           minScale: 1,
           maxScale: 8,
