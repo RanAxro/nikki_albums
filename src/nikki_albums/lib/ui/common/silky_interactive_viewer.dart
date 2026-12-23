@@ -7,47 +7,43 @@ import "package:vector_math/vector_math_64.dart";
 import "dart:math" as math;
 
 
-/// An [InteractiveViewer] with exponentially smoothed wheel and trackpad zooming.
-class SilkyInteractiveViewer extends StatefulWidget{
-  final TransformationController? transformationController;
-  final Widget child;
-  final Clip clipBehavior;
-  final double minScale;
-  final double maxScale;
-  final double wheelZoomFactor;
-  final Duration duration;
+/// Controls the transformation and animation of a [SilkyInteractiveViewer].
+class SilkyInteractiveViewerController extends TransformationController{
+  SilkyInteractiveViewerController(){
+    addListener(_handleValueChanged);
+  }
 
-  const SilkyInteractiveViewer({
-    super.key,
-    this.transformationController,
-    required this.child,
-    this.clipBehavior = Clip.hardEdge,
-    this.minScale = 0.8,
-    this.maxScale = 2.5,
-    this.wheelZoomFactor = 400,
-    this.duration = const Duration(milliseconds: 600),
-  });
-
-  @override
-  State<SilkyInteractiveViewer> createState() => _SilkyInteractiveViewerState();
-}
-
-class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with SingleTickerProviderStateMixin{
   static const double _decayLogFactor = 12;
   static const double _snapScaleThreshold = 0.0001;
   static const double _snapTranslationThreshold = 0.05;
 
-  late final Ticker _ticker;
-  late TransformationController _controller;
-  late bool _ownsController;
+  TickerProvider? _vsync;
+  Ticker? _ticker;
+  Size? _viewportSize;
   Duration? _lastElapsed;
   bool _applyingMatrix = false;
-  late double _targetScale;
-  late Offset _targetTranslation;
+  double _minScale = 0.8;
+  double _maxScale = 2.5;
+  double _wheelZoomFactor = 400;
+  Duration _duration = const Duration(milliseconds: 600);
+  Alignment _alignment = Alignment.center;
+
+  double _targetScale = 1;
+  Offset _targetTranslation = Offset.zero;
+  _ScaleToAnimation? _scaleToAnimation;
+  _PendingScaleTo? _pendingScaleTo;
+  bool _pendingScaleToScheduled = false;
+
   double? _panZoomScale;
   final Map<int, Offset> _touchPositions = <int, Offset>{};
   double? _previousTouchDistance;
   Offset? _previousTouchFocalPoint;
+
+  double get minScale => _minScale;
+  double get maxScale => _maxScale;
+  double get wheelZoomFactor => _wheelZoomFactor;
+  Duration get duration => _duration;
+  Alignment get alignment => _alignment;
 
   bool get _usesCustomZoom{
     return switch(defaultTargetPlatform){
@@ -58,71 +54,198 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     };
   }
 
-  @override
-  void initState(){
-    super.initState();
-    _ticker = createTicker(_onTick);
-    _ownsController = widget.transformationController == null;
-    _controller = widget.transformationController ?? TransformationController();
-    _attachController();
-  }
-
-  @override
-  void didUpdateWidget(covariant SilkyInteractiveViewer oldWidget){
-    super.didUpdateWidget(oldWidget);
-    final TransformationController? nextController = widget.transformationController;
-    if(nextController != null){
-      if(!identical(nextController, _controller)){
-        _replaceController(nextController, ownsController: false);
-      }
-    }else if(oldWidget.transformationController != null){
-      _replaceController(TransformationController(), ownsController: true);
-    }
-  }
-
-  void _attachController(){
-    _controller.addListener(_onControllerChanged);
+  /// Resets the transformation to the identity matrix immediately.
+  void reset(){
     _stopTicker();
-    _syncTargetFromController();
+    _pendingScaleTo = null;
+    _panZoomScale = null;
+    _touchPositions.clear();
+    _previousTouchDistance = null;
+    _previousTouchFocalPoint = null;
+    _targetScale = 1;
+    _targetTranslation = Offset.zero;
+    _applyMatrix(1, Offset.zero);
   }
 
-  void _replaceController(
-    TransformationController controller, {
-    required bool ownsController,
+  /// Animates a uniform scale to [scale], clamped to [minScale] and [maxScale].
+  ///
+  /// The scene point under [alignment] remains fixed during the transformation.
+  /// When omitted, [alignment], [duration], and [curve] use the configured
+  /// defaults.
+  void scaleTo(
+    double scale, {
+    Alignment? alignment,
+    Duration? duration,
+    Curve curve = Curves.easeOutCubic,
   }){
-    _controller.removeListener(_onControllerChanged);
-    _stopTicker();
-    if(_ownsController){
-      _controller.dispose();
+    if(!scale.isFinite){
+      throw ArgumentError.value(scale, "scale", "must be finite");
     }
-    _controller = controller;
-    _ownsController = ownsController;
-    _attachController();
+    final Size? viewportSize = _viewportSize;
+    if(viewportSize == null || viewportSize.isEmpty){
+      _pendingScaleTo = _PendingScaleTo(
+        scale: scale,
+        alignment: alignment,
+        duration: duration,
+        curve: curve,
+      );
+      _schedulePendingScaleTo();
+      return;
+    }
+    _pendingScaleTo = null;
+
+    final double nextScale = clampDouble(scale, _minScale, _maxScale);
+    _stopTicker();
+    _syncTargetFromValue();
+
+    final Alignment targetAlignment = alignment ?? _alignment;
+    final Offset focalPoint = targetAlignment.alongSize(viewportSize);
+    final double currentScale = value.getMaxScaleOnAxis();
+    final Vector3 currentTranslationVector = value.getTranslation();
+    final Offset currentTranslation = Offset(
+      currentTranslationVector.x,
+      currentTranslationVector.y,
+    );
+    final Offset scenePosition = Offset(
+      (focalPoint.dx - currentTranslation.dx) / currentScale,
+      (focalPoint.dy - currentTranslation.dy) / currentScale,
+    );
+    final Offset nextTranslation = _clampTranslation(
+      viewportSize,
+      nextScale,
+      Offset(
+        focalPoint.dx - scenePosition.dx * nextScale,
+        focalPoint.dy - scenePosition.dy * nextScale,
+      ),
+    );
+
+    _targetScale = nextScale;
+    _targetTranslation = nextTranslation;
+
+    final Duration targetDuration = duration ?? _duration;
+    final bool alreadyAtTarget =
+        (nextScale - currentScale).abs() < _snapScaleThreshold &&
+        (nextTranslation - currentTranslation).distance < _snapTranslationThreshold;
+    final Ticker? ticker = _ticker;
+    if(alreadyAtTarget || targetDuration <= Duration.zero || ticker == null){
+      _applyMatrix(nextScale, nextTranslation);
+      return;
+    }
+
+    _scaleToAnimation = _ScaleToAnimation(
+      startScale: currentScale,
+      targetScale: nextScale,
+      startTranslation: currentTranslation,
+      targetTranslation: nextTranslation,
+      duration: targetDuration,
+      curve: curve,
+    );
+    _lastElapsed = null;
+    ticker.start();
   }
 
-  void _onControllerChanged(){
+  void _attach({
+    required TickerProvider vsync,
+    required double minScale,
+    required double maxScale,
+    required double wheelZoomFactor,
+    required Duration duration,
+    required Alignment alignment,
+  }){
+    assert(_vsync == null);
+    _vsync = vsync;
+    _ticker = vsync.createTicker(_onTick);
+    _configure(
+      minScale: minScale,
+      maxScale: maxScale,
+      wheelZoomFactor: wheelZoomFactor,
+      duration: duration,
+      alignment: alignment,
+    );
+    _stopTicker();
+    _syncTargetFromValue();
+  }
+
+  void _configure({
+    required double minScale,
+    required double maxScale,
+    required double wheelZoomFactor,
+    required Duration duration,
+    required Alignment alignment,
+  }){
+    _minScale = minScale;
+    _maxScale = maxScale;
+    _wheelZoomFactor = wheelZoomFactor;
+    _duration = duration;
+    _alignment = alignment;
+  }
+
+  void _setViewportSize(Size size){
+    _viewportSize = size;
+    _schedulePendingScaleTo();
+  }
+
+  void _schedulePendingScaleTo(){
+    final Size? viewportSize = _viewportSize;
+    if(_pendingScaleTo == null ||
+        _pendingScaleToScheduled ||
+        viewportSize == null ||
+        viewportSize.isEmpty){
+      return;
+    }
+    _pendingScaleToScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((Duration _){
+      _pendingScaleToScheduled = false;
+      final _PendingScaleTo? pendingScaleTo = _pendingScaleTo;
+      final Size? viewportSize = _viewportSize;
+      if(pendingScaleTo == null ||
+          _vsync == null ||
+          viewportSize == null ||
+          viewportSize.isEmpty){
+        return;
+      }
+      _pendingScaleTo = null;
+      scaleTo(
+        pendingScaleTo.scale,
+        alignment: pendingScaleTo.alignment,
+        duration: pendingScaleTo.duration,
+        curve: pendingScaleTo.curve,
+      );
+    });
+  }
+
+  void _detach(TickerProvider vsync){
+    if(!identical(_vsync, vsync)){
+      return;
+    }
+    _stopTicker();
+    _ticker?.dispose();
+    _ticker = null;
+    _vsync = null;
+  }
+
+  void _handleValueChanged(){
     if(_applyingMatrix){
       return;
     }
     _stopTicker();
-    _syncTargetFromController();
+    _syncTargetFromValue();
   }
 
-  void _syncTargetFromController(){
-    final Matrix4 matrix = _controller.value;
+  void _syncTargetFromValue(){
+    final Matrix4 matrix = value;
     _targetScale = matrix.getMaxScaleOnAxis();
     final Vector3 translation = matrix.getTranslation();
     _targetTranslation = Offset(translation.x, translation.y);
   }
 
-  void _onPointerDown(PointerDownEvent event){
+  void _handlePointerDown(PointerDownEvent event){
     if(!_usesCustomZoom){
       return;
     }
     if(event.kind == PointerDeviceKind.mouse ||
         event.kind == PointerDeviceKind.touch){
-      _stopTicker();
-      _syncTargetFromController();
+      _beginInteraction();
     }
     if(event.kind == PointerDeviceKind.touch){
       _touchPositions[event.pointer] = event.localPosition;
@@ -130,7 +253,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     }
   }
 
-  void _onPointerMove(PointerMoveEvent event){
+  void _handlePointerMove(PointerMoveEvent event){
     if(!_usesCustomZoom ||
         event.kind != PointerDeviceKind.touch ||
         !_touchPositions.containsKey(event.pointer)){
@@ -162,7 +285,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     );
   }
 
-  void _onPointerUp(PointerEvent event){
+  void _handlePointerUp(PointerEvent event){
     if(!_touchPositions.containsKey(event.pointer)){
       return;
     }
@@ -181,28 +304,29 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     _previousTouchFocalPoint = (positions[0] + positions[1]) / 2;
   }
 
-  void _onPointerSignal(PointerSignalEvent event){
+  void _handlePointerSignal(PointerSignalEvent event){
     if(!_usesCustomZoom ||
         event is! PointerScrollEvent ||
         event.kind != PointerDeviceKind.mouse ||
         event.scrollDelta.dy == 0){
       return;
     }
-
+    _cancelTimedAnimation();
     final double scaleChange = math.exp(
-      -event.scrollDelta.dy / widget.wheelZoomFactor,
+      -event.scrollDelta.dy / _wheelZoomFactor,
     );
     _zoomTargetBy(scaleChange, event.localPosition);
   }
 
-  void _onPointerPanZoomStart(PointerPanZoomStartEvent event){
+  void _handlePointerPanZoomStart(PointerPanZoomStartEvent event){
     if(!_usesCustomZoom){
       return;
     }
+    _beginInteraction();
     _panZoomScale = 1;
   }
 
-  void _onPointerPanZoomUpdate(PointerPanZoomUpdateEvent event){
+  void _handlePointerPanZoomUpdate(PointerPanZoomUpdateEvent event){
     if(!_usesCustomZoom){
       return;
     }
@@ -218,8 +342,21 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     _zoomTargetBy(scaleChange, event.localPosition);
   }
 
-  void _onPointerPanZoomEnd(PointerPanZoomEndEvent event){
+  void _handlePointerPanZoomEnd(PointerPanZoomEndEvent event){
     _panZoomScale = null;
+  }
+
+  void _beginInteraction(){
+    _stopTicker();
+    _syncTargetFromValue();
+  }
+
+  void _cancelTimedAnimation(){
+    if(_scaleToAnimation == null){
+      return;
+    }
+    _stopTicker();
+    _syncTargetFromValue();
   }
 
   void _zoomTargetBy(double scaleChange, Offset focalPoint){
@@ -231,48 +368,81 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     Offset previousFocalPoint,
     Offset focalPoint,
   ){
-    final Size? viewportSize = context.size;
+    final Size? viewportSize = _viewportSize;
     if(viewportSize == null){
       return;
     }
     final double nextScale = clampDouble(
       _targetScale * scaleChange,
-      widget.minScale,
-      widget.maxScale,
+      _minScale,
+      _maxScale,
     );
     final Offset scenePosition = Offset(
       (previousFocalPoint.dx - _targetTranslation.dx) / _targetScale,
       (previousFocalPoint.dy - _targetTranslation.dy) / _targetScale,
     );
-    final Offset nextTranslation = Offset(
-      clampDouble(
+    final Offset nextTranslation = _clampTranslation(
+      viewportSize,
+      nextScale,
+      Offset(
         focalPoint.dx - scenePosition.dx * nextScale,
-        viewportSize.width * (1 - nextScale),
-        0,
-      ),
-      clampDouble(
         focalPoint.dy - scenePosition.dy * nextScale,
-        viewportSize.height * (1 - nextScale),
-        0,
       ),
     );
 
     _targetScale = nextScale;
     _targetTranslation = nextTranslation;
 
-    if(widget.duration == Duration.zero){
+    final Ticker? ticker = _ticker;
+    if(_duration == Duration.zero || ticker == null){
       _applyMatrix(nextScale, nextTranslation);
       return;
     }
-    if(!_ticker.isActive){
+    if(!ticker.isActive){
+      _scaleToAnimation = null;
       _lastElapsed = null;
-      _ticker.start();
+      ticker.start();
     }
   }
 
+  Offset _clampTranslation(Size viewportSize, double scale, Offset translation){
+    return Offset(
+      clampDouble(
+        translation.dx,
+        viewportSize.width * (1 - scale),
+        0,
+      ),
+      clampDouble(
+        translation.dy,
+        viewportSize.height * (1 - scale),
+        0,
+      ),
+    );
+  }
+
   void _onTick(Duration elapsed){
-    if(!mounted){
-      _stopTicker();
+    final _ScaleToAnimation? scaleToAnimation = _scaleToAnimation;
+    if(scaleToAnimation != null){
+      final double progress = clampDouble(
+        elapsed.inMicroseconds /
+            math.max(scaleToAnimation.duration.inMicroseconds, 1),
+        0,
+        1,
+      );
+      final double curvedProgress = scaleToAnimation.curve.transform(progress);
+      final double scale =
+          scaleToAnimation.startScale +
+          (scaleToAnimation.targetScale - scaleToAnimation.startScale) *
+              curvedProgress;
+      final Offset translation = Offset.lerp(
+        scaleToAnimation.startTranslation,
+        scaleToAnimation.targetTranslation,
+        curvedProgress,
+      )!;
+      _applyMatrix(scale, translation);
+      if(progress >= 1){
+        _stopTicker();
+      }
       return;
     }
 
@@ -284,7 +454,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
       return;
     }
 
-    final Matrix4 matrix = _controller.value;
+    final Matrix4 matrix = value;
     final double currentScale = matrix.getMaxScaleOnAxis();
     final Vector3 currentTranslationVector = matrix.getTranslation();
     final Offset currentTranslation = Offset(
@@ -292,7 +462,8 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
       currentTranslationVector.y,
     );
     final double scaleDistance = (_targetScale - currentScale).abs();
-    final double translationDistance = (_targetTranslation - currentTranslation).distance;
+    final double translationDistance =
+        (_targetTranslation - currentTranslation).distance;
 
     if(scaleDistance < _snapScaleThreshold &&
         translationDistance < _snapTranslationThreshold){
@@ -302,7 +473,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
     }
 
     final double durationSeconds =
-        math.max(widget.duration.inMicroseconds / 1000000, 0.001);
+        math.max(_duration.inMicroseconds / 1000000, 0.001);
     final double factor = 1 - math.exp(-_decayLogFactor / durationSeconds * dt);
     _applyMatrix(
       currentScale + (_targetScale - currentScale) * factor,
@@ -312,49 +483,189 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with Si
 
   void _applyMatrix(double scale, Offset translation){
     _applyingMatrix = true;
-    _controller.value =
-        Matrix4.diagonal3Values(scale, scale, 1)
-          ..setTranslationRaw(translation.dx, translation.dy, 0);
-    _applyingMatrix = false;
+    try{
+      value =
+          Matrix4.diagonal3Values(scale, scale, 1)
+            ..setTranslationRaw(translation.dx, translation.dy, 0);
+    }finally{
+      _applyingMatrix = false;
+    }
   }
 
   void _stopTicker(){
-    if(_ticker.isActive){
-      _ticker.stop();
+    if(_ticker?.isActive ?? false){
+      _ticker!.stop();
     }
+    _scaleToAnimation = null;
     _lastElapsed = null;
   }
 
   @override
+  void dispose(){
+    removeListener(_handleValueChanged);
+    _pendingScaleTo = null;
+    _stopTicker();
+    _ticker?.dispose();
+    _ticker = null;
+    _vsync = null;
+    super.dispose();
+  }
+}
+
+class _ScaleToAnimation{
+  final double startScale;
+  final double targetScale;
+  final Offset startTranslation;
+  final Offset targetTranslation;
+  final Duration duration;
+  final Curve curve;
+
+  const _ScaleToAnimation({
+    required this.startScale,
+    required this.targetScale,
+    required this.startTranslation,
+    required this.targetTranslation,
+    required this.duration,
+    required this.curve,
+  });
+}
+
+class _PendingScaleTo{
+  final double scale;
+  final Alignment? alignment;
+  final Duration? duration;
+  final Curve curve;
+
+  const _PendingScaleTo({
+    required this.scale,
+    required this.alignment,
+    required this.duration,
+    required this.curve,
+  });
+}
+
+/// An [InteractiveViewer] with smooth wheel, trackpad, and touch zooming.
+class SilkyInteractiveViewer extends StatefulWidget{
+  final SilkyInteractiveViewerController? controller;
+  final Widget child;
+  final Clip clipBehavior;
+  final double minScale;
+  final double maxScale;
+  final double wheelZoomFactor;
+  final Duration duration;
+  final Alignment alignment;
+
+  const SilkyInteractiveViewer({
+    super.key,
+    this.controller,
+    required this.child,
+    this.clipBehavior = Clip.hardEdge,
+    this.minScale = 0.8,
+    this.maxScale = 2.5,
+    this.wheelZoomFactor = 400,
+    this.duration = const Duration(milliseconds: 600),
+    this.alignment = Alignment.center,
+  });
+
+  @override
+  State<SilkyInteractiveViewer> createState() => _SilkyInteractiveViewerState();
+}
+
+class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
+    with SingleTickerProviderStateMixin{
+
+  late SilkyInteractiveViewerController _controller;
+  late bool _ownsController;
+
+  @override
+  void initState(){
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SilkyInteractiveViewerController();
+    _attachController();
+  }
+
+  @override
+  void didUpdateWidget(covariant SilkyInteractiveViewer oldWidget){
+    super.didUpdateWidget(oldWidget);
+    final SilkyInteractiveViewerController? nextController = widget.controller;
+    if(nextController != null && !identical(nextController, _controller)){
+      _replaceController(nextController, ownsController: false);
+    }else if(nextController == null && oldWidget.controller != null){
+      _replaceController(SilkyInteractiveViewerController(), ownsController: true);
+    }else{
+      _configureController();
+    }
+  }
+
+  void _attachController(){
+    _controller._attach(
+      vsync: this,
+      minScale: widget.minScale,
+      maxScale: widget.maxScale,
+      wheelZoomFactor: widget.wheelZoomFactor,
+      duration: widget.duration,
+      alignment: widget.alignment,
+    );
+  }
+
+  void _configureController(){
+    _controller._configure(
+      minScale: widget.minScale,
+      maxScale: widget.maxScale,
+      wheelZoomFactor: widget.wheelZoomFactor,
+      duration: widget.duration,
+      alignment: widget.alignment,
+    );
+  }
+
+  void _replaceController(
+    SilkyInteractiveViewerController controller, {
+    required bool ownsController,
+  }){
+    _controller._detach(this);
+    if(_ownsController){
+      _controller.dispose();
+    }
+    _controller = controller;
+    _ownsController = ownsController;
+    _attachController();
+  }
+
+  @override
   Widget build(BuildContext context){
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerUp,
-      onPointerSignal: _onPointerSignal,
-      onPointerPanZoomStart: _onPointerPanZoomStart,
-      onPointerPanZoomUpdate: _onPointerPanZoomUpdate,
-      onPointerPanZoomEnd: _onPointerPanZoomEnd,
-      child: InteractiveViewer(
-        transformationController: _controller,
-        clipBehavior: widget.clipBehavior,
-        minScale: widget.minScale,
-        maxScale: widget.maxScale,
-        scaleEnabled: !_usesCustomZoom,
-        child: widget.child,
-      ),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints){
+        _controller._setViewportSize(constraints.biggest);
+        return Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _controller._handlePointerDown,
+          onPointerMove: _controller._handlePointerMove,
+          onPointerUp: _controller._handlePointerUp,
+          onPointerCancel: _controller._handlePointerUp,
+          onPointerSignal: _controller._handlePointerSignal,
+          onPointerPanZoomStart: _controller._handlePointerPanZoomStart,
+          onPointerPanZoomUpdate: _controller._handlePointerPanZoomUpdate,
+          onPointerPanZoomEnd: _controller._handlePointerPanZoomEnd,
+          child: InteractiveViewer(
+            transformationController: _controller,
+            clipBehavior: widget.clipBehavior,
+            minScale: widget.minScale,
+            maxScale: widget.maxScale,
+            scaleEnabled: !_controller._usesCustomZoom,
+            child: widget.child,
+          ),
+        );
+      },
     );
   }
 
   @override
   void dispose(){
-    _controller.removeListener(_onControllerChanged);
+    _controller._detach(this);
     if(_ownsController){
       _controller.dispose();
     }
-    _ticker.dispose();
     super.dispose();
   }
 }
