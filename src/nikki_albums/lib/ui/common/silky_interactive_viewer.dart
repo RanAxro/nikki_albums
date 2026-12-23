@@ -9,37 +9,37 @@ import "dart:math" as math;
 
 /// An [InteractiveViewer] with exponentially smoothed mouse-wheel zooming.
 class SilkyInteractiveViewer extends StatefulWidget{
-  final TransformationController transformationController;
+  final TransformationController? transformationController;
   final Widget child;
   final Clip clipBehavior;
   final double minScale;
   final double maxScale;
   final double wheelZoomFactor;
-  final Duration smoothingDuration;
+  final Duration duration;
 
   const SilkyInteractiveViewer({
     super.key,
-    required this.transformationController,
+    this.transformationController,
     required this.child,
     this.clipBehavior = Clip.hardEdge,
     this.minScale = 0.8,
     this.maxScale = 2.5,
     this.wheelZoomFactor = 400,
-    this.smoothingDuration = const Duration(milliseconds: 600),
+    this.duration = const Duration(milliseconds: 600),
   });
 
   @override
   State<SilkyInteractiveViewer> createState() => _SilkyInteractiveViewerState();
 }
 
-class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
-    with SingleTickerProviderStateMixin{
-
+class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer> with SingleTickerProviderStateMixin{
   static const double _decayLogFactor = 12;
   static const double _snapScaleThreshold = 0.0001;
   static const double _snapTranslationThreshold = 0.05;
-
+  
   late final Ticker _ticker;
+  late TransformationController _controller;
+  late bool _ownsController;
   Duration? _lastElapsed;
   bool _applyingMatrix = false;
   late double _targetScale;
@@ -58,22 +58,42 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
   void initState(){
     super.initState();
     _ticker = createTicker(_onTick);
+    _ownsController = widget.transformationController == null;
+    _controller = widget.transformationController ?? TransformationController();
     _attachController();
   }
 
   @override
   void didUpdateWidget(covariant SilkyInteractiveViewer oldWidget){
     super.didUpdateWidget(oldWidget);
-    if(oldWidget.transformationController != widget.transformationController){
-      oldWidget.transformationController.removeListener(_onControllerChanged);
-      _attachController();
+    final TransformationController? nextController = widget.transformationController;
+    if(nextController != null){
+      if(!identical(nextController, _controller)){
+        _replaceController(nextController, ownsController: false);
+      }
+    }else if(oldWidget.transformationController != null){
+      _replaceController(TransformationController(), ownsController: true);
     }
   }
 
   void _attachController(){
-    widget.transformationController.addListener(_onControllerChanged);
+    _controller.addListener(_onControllerChanged);
     _stopTicker();
     _syncTargetFromController();
+  }
+
+  void _replaceController(
+    TransformationController controller, {
+    required bool ownsController,
+  }){
+    _controller.removeListener(_onControllerChanged);
+    _stopTicker();
+    if(_ownsController){
+      _controller.dispose();
+    }
+    _controller = controller;
+    _ownsController = ownsController;
+    _attachController();
   }
 
   void _onControllerChanged(){
@@ -85,7 +105,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
   }
 
   void _syncTargetFromController(){
-    final Matrix4 matrix = widget.transformationController.value;
+    final Matrix4 matrix = _controller.value;
     _targetScale = matrix.getMaxScaleOnAxis();
     final Vector3 translation = matrix.getTranslation();
     _targetTranslation = Offset(translation.x, translation.y);
@@ -138,7 +158,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
     _targetScale = nextScale;
     _targetTranslation = nextTranslation;
 
-    if(widget.smoothingDuration == Duration.zero){
+    if(widget.duration == Duration.zero){
       _applyMatrix(nextScale, nextTranslation);
       return;
     }
@@ -162,7 +182,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
       return;
     }
 
-    final Matrix4 matrix = widget.transformationController.value;
+    final Matrix4 matrix = _controller.value;
     final double currentScale = matrix.getMaxScaleOnAxis();
     final Vector3 currentTranslationVector = matrix.getTranslation();
     final Offset currentTranslation = Offset(
@@ -180,7 +200,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
     }
 
     final double durationSeconds =
-        math.max(widget.smoothingDuration.inMicroseconds / 1000000, 0.001);
+        math.max(widget.duration.inMicroseconds / 1000000, 0.001);
     final double factor = 1 - math.exp(-_decayLogFactor / durationSeconds * dt);
     _applyMatrix(
       currentScale + (_targetScale - currentScale) * factor,
@@ -190,7 +210,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
 
   void _applyMatrix(double scale, Offset translation){
     _applyingMatrix = true;
-    widget.transformationController.value =
+    _controller.value =
         Matrix4.diagonal3Values(scale, scale, 1)
           ..setTranslationRaw(translation.dx, translation.dy, 0);
     _applyingMatrix = false;
@@ -210,7 +230,7 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
       onPointerDown: _onPointerDown,
       onPointerSignal: _onPointerSignal,
       child: InteractiveViewer(
-        transformationController: widget.transformationController,
+        transformationController: _controller,
         clipBehavior: widget.clipBehavior,
         minScale: widget.minScale,
         maxScale: widget.maxScale,
@@ -222,7 +242,10 @@ class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
 
   @override
   void dispose(){
-    widget.transformationController.removeListener(_onControllerChanged);
+    _controller.removeListener(_onControllerChanged);
+    if(_ownsController){
+      _controller.dispose();
+    }
     _ticker.dispose();
     super.dispose();
   }
