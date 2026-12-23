@@ -54,17 +54,33 @@ class SilkyInteractiveViewerController extends TransformationController{
     };
   }
 
-  /// Resets the transformation to the identity matrix immediately.
-  void reset(){
+  /// Animates the transformation back to the identity matrix.
+  void reset({
+    Duration? duration,
+    Curve curve = Curves.easeOutCubic,
+  }){
     _stopTicker();
     _pendingScaleTo = null;
     _panZoomScale = null;
     _touchPositions.clear();
     _previousTouchDistance = null;
     _previousTouchFocalPoint = null;
+    final double currentScale = value.getMaxScaleOnAxis();
+    final Vector3 currentTranslationVector = value.getTranslation();
+    final Offset currentTranslation = Offset(
+      currentTranslationVector.x,
+      currentTranslationVector.y,
+    );
     _targetScale = 1;
     _targetTranslation = Offset.zero;
-    _applyMatrix(1, Offset.zero);
+    _animateTo(
+      startScale: currentScale,
+      targetScale: 1,
+      startTranslation: currentTranslation,
+      targetTranslation: Offset.zero,
+      duration: duration ?? _duration,
+      curve: curve,
+    );
   }
 
   /// Animates a uniform scale to [scale], clamped to [minScale] and [maxScale].
@@ -122,22 +138,40 @@ class SilkyInteractiveViewerController extends TransformationController{
     _targetScale = nextScale;
     _targetTranslation = nextTranslation;
 
-    final Duration targetDuration = duration ?? _duration;
-    final bool alreadyAtTarget =
-        (nextScale - currentScale).abs() < _snapScaleThreshold &&
-        (nextTranslation - currentTranslation).distance < _snapTranslationThreshold;
-    final Ticker? ticker = _ticker;
-    if(alreadyAtTarget || targetDuration <= Duration.zero || ticker == null){
-      _applyMatrix(nextScale, nextTranslation);
-      return;
-    }
-
-    _scaleToAnimation = _ScaleToAnimation(
+    _animateTo(
       startScale: currentScale,
       targetScale: nextScale,
       startTranslation: currentTranslation,
       targetTranslation: nextTranslation,
-      duration: targetDuration,
+      duration: duration ?? _duration,
+      curve: curve,
+    );
+  }
+
+  void _animateTo({
+    required double startScale,
+    required double targetScale,
+    required Offset startTranslation,
+    required Offset targetTranslation,
+    required Duration duration,
+    required Curve curve,
+  }){
+    final bool alreadyAtTarget =
+        (targetScale - startScale).abs() < _snapScaleThreshold &&
+        (targetTranslation - startTranslation).distance <
+            _snapTranslationThreshold;
+    final Ticker? ticker = _ticker;
+    if(alreadyAtTarget || duration <= Duration.zero || ticker == null){
+      _applyMatrix(targetScale, targetTranslation);
+      return;
+    }
+
+    _scaleToAnimation = _ScaleToAnimation(
+      startScale: startScale,
+      targetScale: targetScale,
+      startTranslation: startTranslation,
+      targetTranslation: targetTranslation,
+      duration: duration,
       curve: curve,
     );
     _lastElapsed = null;
