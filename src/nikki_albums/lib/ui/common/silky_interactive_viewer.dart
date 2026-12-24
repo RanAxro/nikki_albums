@@ -606,7 +606,7 @@ class SilkyInteractiveViewer extends StatefulWidget{
 }
 
 class _SilkyInteractiveViewerState extends State<SilkyInteractiveViewer>
-    with SingleTickerProviderStateMixin{
+    with TickerProviderStateMixin{
 
   late SilkyInteractiveViewerController _controller;
   late bool _ownsController;

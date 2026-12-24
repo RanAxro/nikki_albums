@@ -38,7 +38,12 @@ void main(){
     expect(translation.x, closeTo(-300, 0.1));
     expect(translation.y, closeTo(-150, 0.1));
 
-    controller.reset();
+    controller.reset(duration: const Duration(milliseconds: 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(controller.value.getMaxScaleOnAxis(), greaterThan(1));
+    expect(controller.value.getMaxScaleOnAxis(), lessThan(4));
+    await tester.pump(const Duration(milliseconds: 50));
     expect(controller.value, equals(Matrix4.identity()));
 
     controller.scaleTo(
@@ -54,7 +59,7 @@ void main(){
     expect(topLeftTranslation.x, closeTo(0, 0.1));
     expect(topLeftTranslation.y, closeTo(0, 0.1));
 
-    controller.reset();
+    controller.reset(duration: Duration.zero);
     expect(controller.value, equals(Matrix4.identity()));
 
     await tester.pumpWidget(const SizedBox.shrink());
