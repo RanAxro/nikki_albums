@@ -14,6 +14,7 @@ class UnsupportedItemView<T extends MediaItem> extends MediaItemView<T>{
     required super.item,
     super.heroTag,
     super.thumbnail,
+    super.filmstrip,
   });
 
   @override

@@ -14,10 +14,13 @@ import "package:nikki_albums/utils/extension.dart";
 import "package:flutter/widgets.dart";
 import "dart:ui" as ui;
 
+import "package:forui/forui.dart";
 import "package:flutter_hooks/flutter_hooks.dart";
 import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:mime/mime.dart";
 
+
+const double toolbarHeight = 40;
 
 abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
   static MediaItemView<T> byExtension<T extends MediaItem>({
@@ -25,6 +28,7 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
     required T? item,
     String? heroTag,
     ui.Image? thumbnail,
+    Widget? filmstrip,
   }){
     final String? mimeType = item.let<String?>((T item) => lookupMimeType(item.path));
     if(ImageThumbnail.supportedImageMimeType.contains(mimeType)){
@@ -32,6 +36,7 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
         item: item,
         heroTag: heroTag,
         thumbnail: thumbnail,
+        filmstrip: filmstrip,
       );
     }
     if(VideoThumbnail.supportedVideoMimeType.contains(mimeType)){
@@ -39,6 +44,7 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
         item: item,
         heroTag: heroTag,
         thumbnail: thumbnail,
+        filmstrip: filmstrip,
       );
     }
 
@@ -46,6 +52,7 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
       item: item,
       heroTag: heroTag,
       thumbnail: thumbnail,
+      filmstrip: filmstrip,
     );
   }
 
@@ -53,12 +60,16 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
   final T? item;
   final String? heroTag;
   final ui.Image? thumbnail;
+  final Widget? filmstrip;
+  final Widget? Function(BuildContext context, double height)? toolbarBuilder;
 
   const MediaItemView({
     super.key,
     required this.item,
     this.heroTag,
     this.thumbnail,
+    this.filmstrip,
+    this.toolbarBuilder,
   });
 
   @override
@@ -67,18 +78,12 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
       return Text("null");
     }
 
-    if(heroTag == null){
-      return buildViewer(context, ref, item!);
-    }
-    return Hero(
-      tag: heroTag!,
-      child: buildViewer(context, ref, item!),
-    );
+    return buildView(context, ref, item!);
   }
 
   bool get useCover => false;
 
-  Widget buildViewer(BuildContext context, WidgetRef ref, T item){
+  Widget buildView(BuildContext context, WidgetRef ref, T item){
     return HookBuilder(
       builder: (BuildContext context){
         final SilkyInteractiveViewerController controller = useMemoized(
@@ -87,28 +92,68 @@ abstract class MediaItemView<T extends MediaItem> extends HookConsumerWidget{
         );
         useEffect(() => controller.dispose, <Object?>[controller]);
 
-        return SilkyInteractiveViewer(
-          controller: controller,
-          clipBehavior: Clip.none,
-          minScale: 1,
-          maxScale: 8,
-          child: Stack(
-            children: <Widget>[
+        final Widget viewer = Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: buildThumbnail(context, ref, item),
+            ),
+            if(useCover && item.coverPath != null)
               Positioned.fill(
-                child: buildThumbnail(context, ref, item),
+                child: buildCover(context, ref, item),
               ),
-              if(useCover && item.coverPath != null)
-                Positioned.fill(
-                  child: buildCover(context, ref, item),
-                ),
-              Positioned.fill(
-                child: buildMedia(context, ref, item),
+            Positioned.fill(
+              child: buildMedia(context, ref, item),
+            ),
+          ],
+        );
+
+        final Widget? toolbar = buildToolbar(context, ref, controller);
+
+        return Column(
+          spacing: 4,
+          children: <Widget>[
+            Expanded(
+              child: SilkyInteractiveViewer(
+                controller: controller,
+                clipBehavior: Clip.none,
+                minScale: 1,
+                maxScale: 8,
+                child: heroTag == null ? viewer : Hero(tag: heroTag!, child: viewer),
               ),
-            ],
-          ),
+            ),
+
+            ?filmstrip,
+
+            if(toolbar != null)
+              buildPanel(
+                context: context,
+                height: toolbarHeight,
+                child: toolbar,
+              ),
+          ],
         );
       },
     );
+  }
+
+  Widget buildPanel({required BuildContext context, double? width, double? height, Widget? child}){
+    return SizedBox(
+      width: width,
+      height: height,
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: ColoredBox(
+            color: context.theme.colors.muted.withValues(alpha: 0.5),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget? buildToolbar(BuildContext context, WidgetRef ref, SilkyInteractiveViewerController controller){
+    return toolbarBuilder?.call(context, toolbarHeight);
   }
 
   Widget buildMedia(BuildContext context, WidgetRef ref, T item);

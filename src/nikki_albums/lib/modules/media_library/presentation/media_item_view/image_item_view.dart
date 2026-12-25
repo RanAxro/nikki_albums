@@ -7,6 +7,7 @@ import "package:flutter/widgets.dart";
 import "dart:typed_data";
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
+import "package:forui/forui.dart";
 
 
 class ImageItemView<T extends MediaItem> extends MediaItemView<T>{
@@ -15,7 +16,23 @@ class ImageItemView<T extends MediaItem> extends MediaItemView<T>{
     required super.item,
     super.heroTag,
     super.thumbnail,
+    super.filmstrip,
   });
+
+  @override
+  Widget? buildToolbar(BuildContext context, WidgetRef ref, SilkyInteractiveViewerController controller){
+    return Row(
+      children: [
+        FButton(
+          onPress: (){
+            controller.reset();
+          },
+          variant: .ghost,
+          child: Icon(FLucideIcons.timerReset),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget buildMedia(BuildContext context, WidgetRef ref, T item){

@@ -3,34 +3,64 @@ import "media_item_view/media_item_view.dart";
 import "../domain/item.dart";
 import "../domain/media_viewer_controller.dart";
 import "package:nikki_albums/modules/frame/presentation/header/header_windows.dart";
+import "package:nikki_albums/ui/common/common.dart";
 import "package:nikki_albums/utils/extension.dart";
 
 import "package:flutter/widgets.dart";
 import "dart:ui" as ui;
+import "dart:io";
 
 import "package:go_router/go_router.dart";
 import "package:forui/forui.dart";
+import "package:flutter_hooks/flutter_hooks.dart";
+import "package:silky_scroll/silky_scroll.dart";
 
+
+const FilmstripStyle defaultFilmstripStyle = FilmstripStyle(
+  height: 80,
+  aspectRadio: 3 / 2,
+  gap: 4,
+);
+
+class FilmstripStyle{
+  final double height;
+  final double aspectRadio;
+  final double gap;
+  final double width;
+  final double stride;
+
+  const FilmstripStyle({
+    required this.height,
+    required this.aspectRadio,
+    required this.gap,
+  }) :
+    width = height * aspectRadio,
+    stride = height * aspectRadio + gap;
+}
 
 class MediaViewerRouteExtra<T extends MediaItem>{
+  final FilmstripStyle filmstripStyle;
   final MediaViewerController<T> controller;
   final String Function(MediaItem)? heroTag;
   final ui.Image? Function(MediaItem)? thumbnail;
 
   const MediaViewerRouteExtra({
+    this.filmstripStyle = defaultFilmstripStyle,
     required this.controller,
     this.heroTag,
     this.thumbnail,
   });
 }
 
-class MediaViewer<T extends MediaItem> extends StatelessWidget{
+class MediaViewer<T extends MediaItem> extends HookWidget{
+  final FilmstripStyle filmstripStyle;
   final MediaViewerController<T> controller;
   final String Function(T)? heroTag;
   final ui.Image? Function(T)? thumbnail;
 
   const MediaViewer({
     super.key,
+    this.filmstripStyle = defaultFilmstripStyle,
     required this.controller,
     this.heroTag,
     this.thumbnail,
@@ -38,6 +68,7 @@ class MediaViewer<T extends MediaItem> extends StatelessWidget{
 
   factory byRouteExtra(MediaViewerRouteExtra<T> extra){
     return MediaViewer<T>(
+      filmstripStyle: extra.filmstripStyle,
       controller: extra.controller,
       heroTag: extra.heroTag,
       thumbnail: extra.thumbnail,
@@ -46,6 +77,49 @@ class MediaViewer<T extends MediaItem> extends StatelessWidget{
 
   @override
   Widget build(BuildContext context){
+    final ScrollController filmstripScrollController = useMemoized(ScrollController.new);
+
+    useEffect(() => filmstripScrollController.dispose, <Object?>[filmstripScrollController]);
+
+    useEffect((){
+      bool hasPositionedInitially = false;
+
+      void centerCurrentItem(){
+        WidgetsBinding.instance.addPostFrameCallback((_){
+          if(!context.mounted || !filmstripScrollController.hasClients){
+            return;
+          }
+
+          final int index = controller.currentIndex;
+          if(index < 0){
+            return;
+          }
+
+          final ScrollPosition position = filmstripScrollController.position;
+          final double target = (index * filmstripStyle.stride)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+
+          if(!hasPositionedInitially){
+            hasPositionedInitially = true;
+            filmstripScrollController.jumpTo(target);
+            return;
+          }
+
+          filmstripScrollController.animateTo(
+            target,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          );
+        });
+      }
+
+      centerCurrentItem();
+      controller.addListener(centerCurrentItem);
+
+      return () => controller.removeListener(centerCurrentItem);
+    }, <Object?>[controller, filmstripScrollController]);
+
     return ColoredBox(
       color: context.theme.colors.background,
       child: Stack(
@@ -58,10 +132,56 @@ class MediaViewer<T extends MediaItem> extends StatelessWidget{
             child: ListenableBuilder(
               listenable: controller,
               builder: (BuildContext context, Widget? child){
+                final List<T> items = controller.libraryController.items;
+
                 return MediaItemView.byExtension(
                   item: controller.currentItem,
                   heroTag: controller.currentItem.let<String?>((T item) => heroTag?.call(item)),
                   thumbnail: controller.currentItem.let<ui.Image?>((T item) => thumbnail?.call(item)),
+                  filmstrip: SizedBox(
+                    height: filmstripStyle.height,
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints constraints){
+                        final double sidePadding = (constraints.maxWidth - filmstripStyle.width) / 2;
+                        final Widget separator = SizedBox(width: filmstripStyle.gap);
+
+                        return SilkyListView.separated(
+                          controller: filmstripScrollController,
+                          padding: EdgeInsets.symmetric(horizontal: sidePadding > 0 ? sidePadding : 0),
+                          silkyScrollDuration: const Duration(milliseconds: 600),
+                          scrollSpeed: 1.5,
+                          scrollDirection: Axis.horizontal,
+                          mouseWheelVerticalDeltaBehavior: .always,
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) => separator,
+                          itemBuilder: (BuildContext context, int index){
+                            final T item = items[index];
+
+                            return GestureDetector(
+                              onTap: (){
+                                controller.tryGotoIndex(index);
+                              },
+                              child: AspectRatio(
+                                aspectRatio: filmstripStyle.aspectRadio,
+                                child: FutureBuilder<ui.Image>(
+                                  future: item.getThumbnail(targetWidth: 720),
+                                  builder: (BuildContext context, AsyncSnapshot<ui.Image> snapshot){
+                                    if(snapshot.hasData){
+                                      return RawImage(
+                                        image: snapshot.data!,
+                                        fit: BoxFit.cover,
+                                      );
+                                    }
+                                    return nil;
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
                 );
               },
             ),
@@ -208,31 +328,70 @@ class MediaViewerWindow<T extends MediaItem> extends StatelessWidget{
                 prefix: <Widget>[
                   const SizedBox(width: 6),
                   FButton(
-                    onPress: (){
-                      Navigator.of(context).pop();
-                    },
+                    onPress: Navigator.of(context).pop,
                     variant: .ghost,
                     prefix: Icon(FLucideIcons.arrowLeft),
                     child: Text("返回"),
                   ),
                   FButton(
-                    onPress: (){},
+                    onPress: () {},
                     variant: .ghost,
-                    prefix: Icon(FLucideIcons.rotate3D),
-                    child: Text("旋转"),
+                    prefix: Icon(FLucideIcons.share),
+                    child: Text("分享"),
+                  ),
+                  FButton(
+                    onPress: () {},
+                    variant: .ghost,
+                    prefix: Icon(FLucideIcons.save),
+                    child: Text("另存为"),
+                  ),
+                  FButton(
+                    onPress: () {},
+                    variant: .ghost,
+                    prefix: Icon(FLucideIcons.copy),
+                    child: Text("复制"),
                   ),
                   FButton(
                     onPress: (){},
                     variant: .ghost,
-                    prefix: Icon(FLucideIcons.share),
-                    child: Text("分享"),
+                    prefix: Icon(FLucideIcons.delete),
+                    child: Text("删除"),
+                  ),
+                ],
+                suffix: <Widget>[
+                  ListenableBuilder(
+                    listenable: controller,
+                    builder: (BuildContext context, Widget? child){
+                      if(controller.currentItem == null){
+                        return const SizedBox();
+                      }
+                      return FutureBuilder<FileSystemEntity>(
+                        future: controller.currentItem!.native(),
+                        builder: (BuildContext context, AsyncSnapshot<FileSystemEntity> snapshot){
+                          if(!snapshot.hasData){
+                            return const SizedBox();
+                          }
+                          return FileOpenPopoverMenu(
+                            path: snapshot.data!.path,
+                            builder: (BuildContext context, FPopoverController controller, Widget? child){
+                              return FButton(
+                                onPress: (){
+                                  controller.toggle();
+                                },
+                                variant: .ghost,
+                                child: Text("打开方式"),
+                              );
+                            },
+                          );
+                        },
+                      );
+                    },
                   ),
                 ],
               ),
             );
           },
         ),
-
       ],
     );
   }

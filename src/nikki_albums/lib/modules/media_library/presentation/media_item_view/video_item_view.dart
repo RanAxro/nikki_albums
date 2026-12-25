@@ -2,10 +2,10 @@
 import "media_item_view.dart";
 import "../../domain/item.dart";
 import "package:nikki_albums/ui/common/common.dart";
+import "package:nikki_albums/utils/extension.dart";
 
 import "package:flutter/widgets.dart";
 import "dart:io";
-import "dart:ui" as ui;
 
 import "package:flutter_hooks/flutter_hooks.dart";
 import "package:hooks_riverpod/hooks_riverpod.dart";
@@ -19,6 +19,7 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
     required super.item,
     super.heroTag,
     super.thumbnail,
+    super.filmstrip,
   });
 
   @override
@@ -27,88 +28,98 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
       return Text("null");
     }
 
-    final Widget child = FutureBuilder<FileSystemEntity>(
+    return FutureBuilder<FileSystemEntity>(
       future: item!.native(),
       builder: (BuildContext context, AsyncSnapshot<FileSystemEntity> snapshot){
-        if(snapshot.data == null){
-          return buildViewer(context, ref, item!, null);
-        }
         return HookBuilder(
           builder: (BuildContext context){
-            final VideoPlayerController videoPlayerController = useMemoized(
-              () => VideoPlayerController.file(snapshot.data! as File),
-              <Object?>[snapshot.data!.path],
+            final VideoPlayerController? videoPlayerController = useMemoized(
+              (){
+                return snapshot.data.let((FileSystemEntity file){
+                  return VideoPlayerController.file(file as File);
+                });
+              },
+              <Object?>[snapshot.data?.path],
             );
 
-            useEffect(() => videoPlayerController.dispose, <Object?>[videoPlayerController]);
+            useEffect(() => videoPlayerController?.dispose, <Object?>[videoPlayerController]);
 
-            return buildViewer(context, ref, item!, videoPlayerController);
+            return buildView(context, ref, item!, videoPlayerController);
           },
         );
       },
     );
+  }
 
-    if(heroTag == null){
-      return child;
-    }
-    return Hero(
-      tag: heroTag!,
-      flightShuttleBuilder: (
-        BuildContext flightContext,
-        Animation<double> animation,
-        HeroFlightDirection flightDirection,
-        BuildContext fromHeroContext,
-        BuildContext toHeroContext,
-      ){
-        return Padding(
-          padding: const .only(bottom: 36),
-          child: buildThumbnail(context, ref, item!),
+  @override
+  Widget buildView(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? videoPlayerController]){
+    return HookBuilder(
+      builder: (BuildContext context){
+        final SilkyInteractiveViewerController controller = useMemoized(
+          SilkyInteractiveViewerController.new,
+          <Object?>[item],
+        );
+        useEffect(() => controller.dispose, <Object?>[controller]);
+
+        final Widget viewer = Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: buildThumbnail(context, ref, item),
+            ),
+            if(useCover && item.coverPath != null)
+              Positioned.fill(
+                child: buildCover(context, ref, item),
+              ),
+            Positioned.fill(
+              child: buildMedia(context, ref, item, videoPlayerController),
+            ),
+          ],
+        );
+
+        final Widget? toolbar = buildToolbar(context, ref, controller, videoPlayerController);
+
+        return Column(
+          spacing: 4,
+          children: <Widget>[
+            Expanded(
+              child: SilkyInteractiveViewer(
+                controller: controller,
+                clipBehavior: Clip.none,
+                minScale: 1,
+                maxScale: 8,
+                child: heroTag == null ? viewer : Hero(
+                  tag: heroTag!,
+                  flightShuttleBuilder: (_, _, _, _, _){
+                    return Padding(
+                      padding: const .only(bottom: 36),
+                      child: buildThumbnail(context, ref, item),
+                    );
+                  },
+                  child: viewer,
+                ),
+              ),
+            ),
+
+            ?filmstrip,
+
+            if(toolbar != null)
+              buildPanel(
+                context: context,
+                height: toolbarHeight,
+                child: toolbar,
+              ),
+          ],
         );
       },
-      child: child,
     );
   }
 
   @override
-  Widget buildViewer(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? videoPlayerController]){
-    return Column(
-      children: <Widget>[
-        Expanded(
-          child: SilkyInteractiveViewer(
-            clipBehavior: Clip.none,
-            minScale: 1,
-            maxScale: 8,
-            child: Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  child: buildThumbnail(context, ref, item),
-                ),
-                if(useCover && item.coverPath != null)
-                  Positioned.fill(
-                    child: buildCover(context, ref, item),
-                  ),
-                Positioned.fill(
-                  child: buildMedia(context, ref, item, videoPlayerController),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        SizedBox(
-          height: 36,
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: ColoredBox(
-                color: context.theme.colors.background.withAlpha(150),
-                child: videoPlayerController == null ? const SizedBox.expand() : VideoItemViewPanel(controller: videoPlayerController),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+  Widget? buildToolbar(BuildContext context, WidgetRef ref, SilkyInteractiveViewerController controller, [VideoPlayerController? videoPlayerController]){
+    if(videoPlayerController == null){
+      return const SizedBox.expand();
+    }
+    return VideoItemViewPanel(controller: videoPlayerController);
   }
 
   @override

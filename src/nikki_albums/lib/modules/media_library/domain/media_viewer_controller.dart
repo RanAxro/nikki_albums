@@ -63,6 +63,28 @@ class MediaViewerController<T extends MediaItem> extends ChangeNotifier{
     notifyListeners();
   }
 
+  void tryGotoItem(T item){
+    if(item == _currentItem){
+      return;
+    }
+    final int index = _items.indexOf(item);
+    if(index < 0){
+      return;
+    }
+    _currentIndex = index;
+    _currentItem = item;
+    notifyListeners();
+  }
+
+  void tryGotoIndex(int index){
+    final int target = index % _items.length;
+    if(target != _currentIndex && target >= 0 && target < _items.length){
+      _currentIndex = target;
+      _currentItem = _items[_currentIndex];
+      notifyListeners();
+    }
+  }
+
   void _onProviderInit(){
     _isInit = true;
     if(_items.isEmpty){
