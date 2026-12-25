@@ -43,6 +43,8 @@ class FileOpenPopoverMenu extends HookWidget{
     return FPopoverMenu.tiles(
       control: FPopoverControl.managed(controller: controller),
       menu: <FTileGroupMixin>[
+        // "资源管理器"
+        // NativeFileExplorerLauncher 不可用或者 apps 为空时, 显示"默认应用打开"
         FTileGroupMixin.group(
           children: <FTileMixin>[
             if(Platform.isWindows)
@@ -102,6 +104,7 @@ class FileOpenPopoverMenu extends HookWidget{
           ]
         ),
 
+        // 能打开 path 对应的文件的应用列表
         if(appsSnapshot.data?.isNotEmpty == true)
           FTileGroupMixin.group(
             children: <FTileMixin>[
@@ -126,6 +129,35 @@ class FileOpenPopoverMenu extends HookWidget{
                   prefix: app.icon.let((Uint8List bytes) => Image.memory(bytes, height: 24)),
                   title: Text(app.name),
                 ),
+            ]
+          ),
+
+        // 系统原生"打开方式"弹窗
+        if(Platform.isWindows || Platform.isMacOS)
+          FTileGroupMixin.group(
+            children: <FTileMixin>[
+              FTileMixin.tile(
+                onPress: () async{
+                  try{
+                    await Explorer.openWith(File(path));
+                  }catch(e){
+                    if(context.mounted){
+                      showFToast(
+                        context: context,
+                        title: Text(context.tr(LocaleKeys.file_open_failed_open_file)),
+                        description: Text(e.toString()),
+                      );
+                    }
+                  }finally{
+                    controller.hide();
+                  }
+                },
+                prefix: SizedBox(
+                  width: 24,
+                  child: Icon(FLucideIcons.ellipsis),
+                ),
+                title: Text(context.tr(LocaleKeys.file_open_more_app)),
+              ),
             ]
           ),
       ],

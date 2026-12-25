@@ -201,16 +201,23 @@ Future<String?> getWindowsUserName() async {
   }
 }
 
-abstract class Explorer {
-  static void open() {
-    Process.run("explorer", []);
+abstract class Explorer{
+  static void open(){
+    Process.run("explorer", <String>[]);
   }
 
-  static void openFile(File file) {
-    Process.run("explorer", ["/select,", file.path]);
+  static void openFile(File file){
+    Process.run("explorer", <String>["/select,", file.path]);
   }
 
-  static void openDir(Directory dir) {
-    Process.run("explorer", [dir.path]);
+  static void openDir(Directory dir){
+    Process.run("explorer", <String>[dir.path]);
+  }
+
+  static Future<void> openWith(File file) async{
+    final String systemRoot = Platform.environment["SystemRoot"] ?? r"C:\Windows";
+    final String openWithPath = <String>[systemRoot, "System32", "OpenWith.exe"].join(Platform.pathSeparator);
+
+    await Process.start(openWithPath, <String>[file.path]);
   }
 }

@@ -114,4 +114,36 @@ class MacOsSystemServices implements SystemServices {
   void openDirInExplorer(Directory dir) {
     Process.run('open', [dir.path]);
   }
+
+  @override
+  Future<void> openFileWithDialog(File file) async {
+    const String script = '''
+on run argv
+  set targetFile to POSIX file (item 1 of argv)
+  set targetApplication to choose application
+  tell application "Finder" to open targetFile using targetApplication
+end run
+''';
+    final ProcessResult result = await Process.run("osascript", <String>[
+      "-e",
+      script,
+      file.path,
+    ]);
+    if (result.exitCode == 0) {
+      return;
+    }
+
+    final String message = result.stderr.toString().trim();
+    // AppleScript uses -128 when the user cancels a standard dialog.
+    if (message.contains("(-128)")) {
+      return;
+    }
+
+    throw ProcessException(
+      "osascript",
+      <String>["-e", script, file.path],
+      message,
+      result.exitCode,
+    );
+  }
 }

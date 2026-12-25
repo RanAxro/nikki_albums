@@ -45,4 +45,7 @@ class WindowsSystemServices implements SystemServices {
 
   @override
   void openDirInExplorer(Directory dir) => win.Explorer.openDir(dir);
+
+  @override
+  Future<void> openFileWithDialog(File file) => win.Explorer.openWith(file);
 }

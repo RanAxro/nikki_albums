@@ -32,6 +32,8 @@ abstract class SystemServices {
   void openFileInExplorer(File file);
 
   void openDirInExplorer(Directory dir);
+
+  Future<void> openFileWithDialog(File file);
 }
 
 class SystemFactory {

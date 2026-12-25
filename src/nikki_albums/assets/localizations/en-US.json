@@ -46,6 +46,7 @@
     "explorer": "Explorer",
     "finder": "Finder",
     "default_app": "Default App",
+    "more_app": "More App",
     "failed_open_file": "Failed to open file.",
     "open_file_error": {
       "file_not_found": "File does not exist",

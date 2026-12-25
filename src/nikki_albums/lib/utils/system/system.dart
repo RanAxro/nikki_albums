@@ -94,4 +94,6 @@ class Explorer {
       SystemFactory.instance.openFileInExplorer(file);
   static void openDir(Directory dir) =>
       SystemFactory.instance.openDirInExplorer(dir);
+  static Future<void> openWith(File file) =>
+      SystemFactory.instance.openFileWithDialog(file);
 }
