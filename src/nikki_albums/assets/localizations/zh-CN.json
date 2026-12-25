@@ -47,6 +47,11 @@
     "explorer": "文件资源管理器",
     "finder": "访达",
     "default_app": "默认应用",
-    "failed_open_file": "应用打开出错"
+    "failed_open_file": "应用打开出错",
+    "open_file_error": {
+      "file_not_found": "文件不存在",
+      "no_app_to_open": "无可用的应用可以打开该文件",
+      "permission_denied": "权限不足"
+    }
   }
 }

@@ -45,6 +45,10 @@ abstract class  LocaleKeys {
   static const file_open_finder = 'file_open.finder';
   static const file_open_default_app = 'file_open.default_app';
   static const file_open_failed_open_file = 'file_open.failed_open_file';
+  static const file_open_open_file_error_file_not_found = 'file_open.open_file_error.file_not_found';
+  static const file_open_open_file_error_no_app_to_open = 'file_open.open_file_error.no_app_to_open';
+  static const file_open_open_file_error_permission_denied = 'file_open.open_file_error.permission_denied';
+  static const file_open_open_file_error = 'file_open.open_file_error';
   static const file_open = 'file_open';
 
 }

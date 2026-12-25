@@ -46,6 +46,11 @@
     "explorer": "Explorer",
     "finder": "Finder",
     "default_app": "Default App",
-    "failed_open_file": "Failed to open file."
+    "failed_open_file": "Failed to open file.",
+    "open_file_error": {
+      "file_not_found": "File does not exist",
+      "no_app_to_open": "No available app can open this file",
+      "permission_denied": "Permission denied"
+    }
   }
 }
