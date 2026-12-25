@@ -58,6 +58,10 @@ dependencies:
   fc_native_video_thumbnail: ^4.0.0
   mime: ^2.1.0
   open_file: ^4.0.0
+  native_file_explorer_launcher:
+    git:
+      url: https://github.com/skalio/native-file-explorer-launcher
+      ref: v2
 
 
   #  hive: ^2.2.3

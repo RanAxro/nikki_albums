@@ -41,5 +41,10 @@ abstract class  LocaleKeys {
   static const album_layout_form_density_spacious = 'album.layout_form.density_spacious';
   static const album_layout_form = 'album.layout_form';
   static const album = 'album';
+  static const file_open_explorer = 'file_open.explorer';
+  static const file_open_finder = 'file_open.finder';
+  static const file_open_default_app = 'file_open.default_app';
+  static const file_open_failed_open_file = 'file_open.failed_open_file';
+  static const file_open = 'file_open';
 
 }

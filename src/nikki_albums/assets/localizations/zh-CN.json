@@ -42,5 +42,11 @@
       "density_compact": "紧凑",
       "density_spacious": "松散"
     }
+  },
+  "file_open": {
+    "explorer": "文件资源管理器",
+    "finder": "访达",
+    "default_app": "默认应用",
+    "failed_open_file": "应用打开出错"
   }
 }

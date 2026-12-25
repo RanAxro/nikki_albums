@@ -41,5 +41,11 @@
       "density_compact": "Compact",
       "density_spacious": "Spacious"
     }
+  },
+  "file_open": {
+    "explorer": "Explorer",
+    "finder": "Finder",
+    "default_app": "Default App",
+    "failed_open_file": "Failed to open file."
   }
 }

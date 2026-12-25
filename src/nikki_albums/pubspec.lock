@@ -860,6 +860,15 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "3.6.2"
+  native_file_explorer_launcher:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: v2
+      resolved-ref: "27f544fb283a5297da8a6727e4c69d0877de799b"
+      url: "https://github.com/skalio/native-file-explorer-launcher"
+    source: git
+    version: "2.0.0"
   network_info_plus:
     dependency: "direct main"
     description:
