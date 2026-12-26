@@ -77,49 +77,6 @@ class MediaViewer<T extends MediaItem> extends HookWidget{
 
   @override
   Widget build(BuildContext context){
-    final ScrollController filmstripScrollController = useMemoized(ScrollController.new);
-
-    useEffect(() => filmstripScrollController.dispose, <Object?>[filmstripScrollController]);
-
-    useEffect((){
-      bool hasPositionedInitially = false;
-
-      void centerCurrentItem(){
-        WidgetsBinding.instance.addPostFrameCallback((_){
-          if(!context.mounted || !filmstripScrollController.hasClients){
-            return;
-          }
-
-          final int index = controller.currentIndex;
-          if(index < 0){
-            return;
-          }
-
-          final ScrollPosition position = filmstripScrollController.position;
-          final double target = (index * filmstripStyle.stride)
-            .clamp(position.minScrollExtent, position.maxScrollExtent)
-            .toDouble();
-
-          if(!hasPositionedInitially){
-            hasPositionedInitially = true;
-            filmstripScrollController.jumpTo(target);
-            return;
-          }
-
-          filmstripScrollController.animateTo(
-            target,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutCubic,
-          );
-        });
-      }
-
-      centerCurrentItem();
-      controller.addListener(centerCurrentItem);
-
-      return () => controller.removeListener(centerCurrentItem);
-    }, <Object?>[controller, filmstripScrollController]);
-
     return ColoredBox(
       color: context.theme.colors.background,
       child: Stack(
@@ -132,55 +89,15 @@ class MediaViewer<T extends MediaItem> extends HookWidget{
             child: ListenableBuilder(
               listenable: controller,
               builder: (BuildContext context, Widget? child){
-                final List<T> items = controller.libraryController.items;
-
                 return MediaItemView.byExtension(
                   item: controller.currentItem,
                   heroTag: controller.currentItem.let<String?>((T item) => heroTag?.call(item)),
                   thumbnail: controller.currentItem.let<ui.Image?>((T item) => thumbnail?.call(item)),
-                  filmstrip: SizedBox(
-                    height: filmstripStyle.height,
-                    child: LayoutBuilder(
-                      builder: (BuildContext context, BoxConstraints constraints){
-                        final double sidePadding = (constraints.maxWidth - filmstripStyle.width) / 2;
-                        final Widget separator = SizedBox(width: filmstripStyle.gap);
-
-                        return SilkyListView.separated(
-                          controller: filmstripScrollController,
-                          padding: EdgeInsets.symmetric(horizontal: sidePadding > 0 ? sidePadding : 0),
-                          silkyScrollDuration: const Duration(milliseconds: 600),
-                          scrollSpeed: 1.5,
-                          scrollDirection: Axis.horizontal,
-                          mouseWheelVerticalDeltaBehavior: .always,
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) => separator,
-                          itemBuilder: (BuildContext context, int index){
-                            final T item = items[index];
-
-                            return GestureDetector(
-                              onTap: (){
-                                controller.tryGotoIndex(index);
-                              },
-                              child: AspectRatio(
-                                aspectRatio: filmstripStyle.aspectRadio,
-                                child: FutureBuilder<ui.Image>(
-                                  future: item.getThumbnail(targetWidth: 720),
-                                  builder: (BuildContext context, AsyncSnapshot<ui.Image> snapshot){
-                                    if(snapshot.hasData){
-                                      return RawImage(
-                                        image: snapshot.data!,
-                                        fit: BoxFit.cover,
-                                      );
-                                    }
-                                    return nil;
-                                  },
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
+                  filmstrip: MediaFilmstrip<T>(
+                    style: filmstripStyle,
+                    items: controller.libraryController.items,
+                    selected: controller.currentItem,
+                    onChange: controller.tryGotoItem,
                   ),
                 );
               },
@@ -379,6 +296,7 @@ class MediaViewerWindow<T extends MediaItem> extends StatelessWidget{
                                   controller.toggle();
                                 },
                                 variant: .ghost,
+                                suffix: Icon(FLucideIcons.chevronDown),
                                 child: Text("打开方式"),
                               );
                             },
@@ -393,6 +311,138 @@ class MediaViewerWindow<T extends MediaItem> extends StatelessWidget{
           },
         ),
       ],
+    );
+  }
+}
+
+class MediaFilmstrip<T extends MediaItem> extends HookWidget{
+  final FilmstripStyle style;
+  final List<T> items;
+  final T? selected;
+  final bool canDeselect;
+  final void Function(T? item)? onChange;
+
+  const MediaFilmstrip({
+    super.key,
+    this.style = defaultFilmstripStyle,
+    required this.items,
+    required this.selected,
+    this.canDeselect = false,
+    this.onChange,
+  });
+
+  @override
+  Widget build(BuildContext context){
+    final ScrollController filmstripScrollController = useMemoized(ScrollController.new);
+    useEffect(() => filmstripScrollController.dispose, <Object?>[filmstripScrollController]);
+
+    final ValueNotifier<bool> hasPositionedInitially = useState(false);
+    void centerCurrentItem(){
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(!context.mounted || !filmstripScrollController.hasClients){
+          return;
+        }
+
+        if(selected == null){
+          return;
+        }
+        final int index = items.indexOf(selected!);
+        if(index < 0){
+          return;
+        }
+
+        final ScrollPosition position = filmstripScrollController.position;
+        final double target = (index * style.stride)
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+
+        if(!hasPositionedInitially.value){
+          hasPositionedInitially.value = true;
+          filmstripScrollController.jumpTo(target);
+          return;
+        }
+
+        filmstripScrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        );
+      });
+    }
+
+    centerCurrentItem();
+
+
+    return SizedBox(
+      height: style.height,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints){
+          final double sidePadding = (constraints.maxWidth - style.width) / 2;
+          final Widget separator = SizedBox(width: style.gap);
+
+          return SilkyListView.separated(
+            controller: filmstripScrollController,
+            padding: EdgeInsets.symmetric(horizontal: sidePadding > 0 ? sidePadding : 0),
+            silkyScrollDuration: const Duration(milliseconds: 600),
+            scrollSpeed: 1.5,
+            scrollDirection: Axis.horizontal,
+            mouseWheelVerticalDeltaBehavior: .always,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => separator,
+            itemBuilder: (BuildContext context, int index){
+              final T item = items[index];
+
+              return GestureDetector(
+                onTap: (){
+                  if(item == selected){
+                    if(canDeselect){
+                      onChange?.call(null);
+                    }
+                    return;
+                  }
+                  onChange?.call(item);
+                },
+                child: AspectRatio(
+                  aspectRatio: style.aspectRadio,
+                  child: FutureBuilder<ui.Image>(
+                    future: item.getThumbnail(targetWidth: 720),
+                    builder: (BuildContext context, AsyncSnapshot<ui.Image> snapshot){
+                      Widget child = nil;
+                      if(snapshot.hasData){
+                        child = RawImage(
+                          image: snapshot.data!,
+                          fit: BoxFit.cover,
+                        );
+                      }
+
+                      if(item == selected){
+                        return DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: context.theme.colors.primary,
+                              width: 2.5,
+                            ),
+                            borderRadius: const .all(.circular(4)),
+                            color: context.theme.colors.background,
+                          ),
+                          child: Padding(
+                            padding: const .all(5),
+                            child: child,
+                          ),
+                        );
+                      }
+                      return Padding(
+                        padding: const .symmetric(vertical: 4),
+                        child: child,
+                      );
+                    },
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }
