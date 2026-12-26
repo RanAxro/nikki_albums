@@ -14,11 +14,11 @@ class UnsupportedItemView<T extends MediaItem> extends MediaItemView<T>{
     required super.item,
     super.heroTag,
     super.thumbnail,
-    super.filmstrip,
+    super.onDisplayPanel,
   });
 
   @override
-  Widget buildMedia(BuildContext context, WidgetRef ref, T item){
+  Widget buildMedia(BuildContext context, WidgetRef ref){
     return nil;
   }
 }

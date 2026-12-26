@@ -13,38 +13,40 @@ import "package:video_player/video_player.dart";
 import "package:forui/forui.dart";
 
 
+const MediaDisplayablePanel defaultVideoDisplayablePanel = MediaDisplayablePanel(
+  subToolbar: _buildDefaultToolbar,
+);
+
+Widget _buildDefaultToolbar(double height){
+  return const SizedBox.expand();
+}
+
 class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
   const VideoItemView({
     super.key,
     required super.item,
     super.heroTag,
     super.thumbnail,
-    super.filmstrip,
+    super.onDisplayPanel,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref){
-    if(item == null){
-      return Text("null");
-    }
-
     return FutureBuilder<FileSystemEntity>(
-      future: item!.native(),
+      future: item.native(),
       builder: (BuildContext context, AsyncSnapshot<FileSystemEntity> snapshot){
         return HookBuilder(
           builder: (BuildContext context){
-            final VideoPlayerController? videoPlayerController = useMemoized(
-              (){
-                return snapshot.data.let((FileSystemEntity file){
-                  return VideoPlayerController.file(file as File);
-                });
-              },
-              <Object?>[snapshot.data?.path],
+            final VideoPlayerController? videoPlayerController = useMemoized((){
+              return snapshot.data.let((FileSystemEntity file){
+                return VideoPlayerController.file(file as File);
+              });
+            }, <Object?>[snapshot.data?.path],
             );
 
             useEffect(() => videoPlayerController?.dispose, <Object?>[videoPlayerController]);
 
-            return buildView(context, ref, item!, videoPlayerController);
+            return buildView(context, ref, videoPlayerController);
           },
         );
       },
@@ -52,7 +54,7 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
   }
 
   @override
-  Widget buildView(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? videoPlayerController]){
+  Widget buildView(BuildContext context, WidgetRef ref, [VideoPlayerController? videoPlayerController]){
     return HookBuilder(
       builder: (BuildContext context){
         final SilkyInteractiveViewerController controller = useMemoized(
@@ -64,66 +66,40 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
         final Widget viewer = Stack(
           children: <Widget>[
             Positioned.fill(
-              child: buildThumbnail(context, ref, item),
+              child: buildThumbnail(context, ref),
             ),
             if(useCover && item.coverPath != null)
               Positioned.fill(
-                child: buildCover(context, ref, item),
+                child: buildCover(context, ref),
               ),
             Positioned.fill(
-              child: buildMedia(context, ref, item, videoPlayerController),
+              child: buildMedia(context, ref, videoPlayerController),
             ),
           ],
         );
 
-        final Widget? toolbar = buildToolbar(context, ref, controller, videoPlayerController);
-
-        return Column(
-          spacing: 4,
-          children: <Widget>[
-            Expanded(
-              child: SilkyInteractiveViewer(
-                controller: controller,
-                clipBehavior: Clip.none,
-                minScale: 1,
-                maxScale: 8,
-                child: heroTag == null ? viewer : Hero(
-                  tag: heroTag!,
-                  flightShuttleBuilder: (_, _, _, _, _){
-                    return Padding(
-                      padding: const .only(bottom: 36),
-                      child: buildThumbnail(context, ref, item),
-                    );
-                  },
-                  child: viewer,
-                ),
-              ),
-            ),
-
-            ?filmstrip,
-
-            if(toolbar != null)
-              buildPanel(
-                context: context,
-                height: toolbarHeight,
-                child: toolbar,
-              ),
-          ],
+        return SilkyInteractiveViewer(
+          controller: controller,
+          clipBehavior: Clip.none,
+          minScale: 1,
+          maxScale: 8,
+          child: heroTag == null ? viewer : Hero(
+            tag: heroTag!,
+            flightShuttleBuilder: (_, _, _, _, _){
+              return Padding(
+                padding: const .only(bottom: 36),
+                child: buildThumbnail(context, ref),
+              );
+            },
+            child: viewer,
+          ),
         );
       },
     );
   }
 
   @override
-  Widget? buildToolbar(BuildContext context, WidgetRef ref, SilkyInteractiveViewerController controller, [VideoPlayerController? videoPlayerController]){
-    if(videoPlayerController == null){
-      return const SizedBox.expand();
-    }
-    return VideoItemViewPanel(controller: videoPlayerController);
-  }
-
-  @override
-  Widget buildMedia(BuildContext context, WidgetRef ref, T item, [VideoPlayerController? videoPlayerController]){
+  Widget buildMedia(BuildContext context, WidgetRef ref, [VideoPlayerController? videoPlayerController]){
     if(videoPlayerController == null){
       return nil;
     }
@@ -137,6 +113,13 @@ class VideoItemView<T extends MediaItem> extends MediaItemView<T>{
     if(initializationSnapshot.hasError){
       return Text(initializationSnapshot.error.toString());
     }
+
+    onDisplayPanel?.call(MediaDisplayablePanel(
+      subToolbar: (double height){
+        return VideoItemViewPanel(controller: videoPlayerController);
+      },
+    ));
+
     return Center(
       child: AspectRatio(
         aspectRatio: videoPlayerController.value.aspectRatio,

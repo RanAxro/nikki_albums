@@ -16,6 +16,9 @@ import "package:flutter_hooks/flutter_hooks.dart";
 import "package:silky_scroll/silky_scroll.dart";
 
 
+const double toolbarHeight = 40;
+const double subToolbarHeight = 36;
+
 const FilmstripStyle defaultFilmstripStyle = FilmstripStyle(
   height: 80,
   aspectRadio: 3 / 2,
@@ -77,6 +80,8 @@ class MediaViewer<T extends MediaItem> extends HookWidget{
 
   @override
   Widget build(BuildContext context){
+    final ValueNotifier<MediaDisplayablePanel> panelValue = useValueNotifier(MediaDisplayablePanel.defaultByExtension(controller.currentItem));
+
     return ColoredBox(
       color: context.theme.colors.background,
       child: Stack(
@@ -89,15 +94,56 @@ class MediaViewer<T extends MediaItem> extends HookWidget{
             child: ListenableBuilder(
               listenable: controller,
               builder: (BuildContext context, Widget? child){
-                return MediaItemView.byExtension(
-                  item: controller.currentItem,
-                  heroTag: controller.currentItem.let<String?>((T item) => heroTag?.call(item)),
-                  thumbnail: controller.currentItem.let<ui.Image?>((T item) => thumbnail?.call(item)),
-                  filmstrip: MediaFilmstrip<T>(
-                    style: filmstripStyle,
-                    items: controller.libraryController.items,
-                    selected: controller.currentItem,
-                    onChange: controller.tryGotoItem,
+                panelValue.value = MediaDisplayablePanel.defaultByExtension(controller.currentItem);
+
+                return ValueListenableBuilder<MediaDisplayablePanel>(
+                  valueListenable: panelValue,
+                  builder: (BuildContext context, MediaDisplayablePanel panel, Widget? child){
+                    final Widget? subToolbar = panel.subToolbar?.call(26);
+
+                    return Column(
+                      spacing: 4,
+                      children: <Widget>[
+                        Expanded(child: child!),
+
+                        MediaFilmstrip<T>(
+                          style: filmstripStyle,
+                          items: controller.libraryController.items,
+                          selected: controller.currentItem,
+                          onChange: controller.tryGotoItem,
+                        ),
+
+                        ?subToolbar.let((Widget widget) => Padding(
+                          padding: const .symmetric(horizontal: 8),
+                          child: ClipRRect(
+                            borderRadius: .circular(0.25 * subToolbarHeight),
+                            child: _Panel(
+                              height: subToolbarHeight,
+                              child: widget,
+                            ),
+                          ),
+                        )),
+
+                        _Panel(
+                          height: toolbarHeight,
+                          child: Row(
+                            children: [
+
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                  child: MediaItemView.byExtension(
+                    item: controller.currentItem,
+                    heroTag: controller.currentItem.let<String?>((T item) => heroTag?.call(item)),
+                    thumbnail: controller.currentItem.let<ui.Image?>((T item) => thumbnail?.call(item)),
+                    onDisplayPanel: (MediaDisplayablePanel panel){
+                      WidgetsBinding.instance.addPostFrameCallback((_){
+                        panelValue.value = panel;
+                      });
+                    }
                   ),
                 );
               },
@@ -442,6 +488,36 @@ class MediaFilmstrip<T extends MediaItem> extends HookWidget{
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget{
+  final double? width;
+  final double? height;
+  final Widget? child;
+
+  const _Panel({
+    super.key,
+    this.width,
+    this.height,
+    this.child,
+  });
+
+  @override
+  Widget build(BuildContext context){
+    return SizedBox(
+      width: width,
+      height: height,
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: ColoredBox(
+            color: context.theme.colors.muted.withValues(alpha: 0.5),
+            child: child,
+          ),
+        ),
       ),
     );
   }
