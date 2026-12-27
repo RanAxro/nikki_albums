@@ -1,4 +1,6 @@
 
+export "multi_log_writer.dart";
+
 import "../../model/log_record.dart";
 
 
