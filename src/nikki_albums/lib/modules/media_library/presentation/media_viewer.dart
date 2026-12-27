@@ -82,155 +82,122 @@ class MediaViewer<T extends MediaItem> extends HookWidget{
   Widget build(BuildContext context){
     final ValueNotifier<MediaDisplayablePanel> panelValue = useValueNotifier(MediaDisplayablePanel.defaultByExtension(controller.currentItem));
 
-    return ColoredBox(
-      color: context.theme.colors.background,
-      child: Stack(
-        children: <Widget>[
-          GestureDetector(
+    final Widget child = ListenableBuilder(
+      listenable: controller,
+      builder: (BuildContext context, Widget? child){
+        panelValue.value = MediaDisplayablePanel.defaultByExtension(controller.currentItem);
+
+        return ValueListenableBuilder<MediaDisplayablePanel>(
+          valueListenable: panelValue,
+          builder: (BuildContext context, MediaDisplayablePanel panel, Widget? child){
+            final Widget? subToolbar = panel.subToolbar?.call(subToolbarHeight);
+
+            return Column(
+              spacing: 4,
+              children: <Widget>[
+                Expanded(
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned.fill(child: child!),
+
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 80,
+                        child: MediaViewerNavigationButton(
+                          onTrigger: (){
+                            controller.next();
+                          },
+                          child: Container(
+                            width: 30,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              borderRadius: const .all(.circular(10)),
+                              color: context.theme.colors.muted,
+                            ),
+                            child: Icon(FLucideIcons.arrowLeft),
+                          ),
+                        ),
+                      ),
+
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                        width: 80,
+                        child: MediaViewerNavigationButton(
+                          onTrigger: (){
+                            controller.next();
+                          },
+                          child: Container(
+                            width: 30,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              borderRadius: const .all(.circular(10)),
+                              color: context.theme.colors.muted,
+                            ),
+                            child: Icon(FLucideIcons.arrowRight),
+                          ),
+                        ),
+                      ),
+
+                    ],
+                  ),
+                ),
+
+                MediaFilmstrip<T>(
+                  style: filmstripStyle,
+                  items: controller.libraryController.items,
+                  selected: controller.currentItem,
+                  onChange: controller.tryGotoItem,
+                ),
+
+                ?subToolbar.let((Widget widget) => Padding(
+                  padding: const .symmetric(horizontal: 8),
+                  child: ClipRRect(
+                    borderRadius: .circular(0.25 * subToolbarHeight),
+                    child: _Panel(
+                      height: subToolbarHeight,
+                      child: widget,
+                    ),
+                  ),
+                )),
+
+                _Panel(
+                  height: toolbarHeight,
+                  child: Row(
+                    children: [
+
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+          child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onSecondaryTap: (){
               context.pop();
             },
-            child: ListenableBuilder(
-              listenable: controller,
-              builder: (BuildContext context, Widget? child){
-                panelValue.value = MediaDisplayablePanel.defaultByExtension(controller.currentItem);
-
-                return ValueListenableBuilder<MediaDisplayablePanel>(
-                  valueListenable: panelValue,
-                  builder: (BuildContext context, MediaDisplayablePanel panel, Widget? child){
-                    final Widget? subToolbar = panel.subToolbar?.call(26);
-
-                    return Column(
-                      spacing: 4,
-                      children: <Widget>[
-                        Expanded(child: child!),
-
-                        MediaFilmstrip<T>(
-                          style: filmstripStyle,
-                          items: controller.libraryController.items,
-                          selected: controller.currentItem,
-                          onChange: controller.tryGotoItem,
-                        ),
-
-                        ?subToolbar.let((Widget widget) => Padding(
-                          padding: const .symmetric(horizontal: 8),
-                          child: ClipRRect(
-                            borderRadius: .circular(0.25 * subToolbarHeight),
-                            child: _Panel(
-                              height: subToolbarHeight,
-                              child: widget,
-                            ),
-                          ),
-                        )),
-
-                        _Panel(
-                          height: toolbarHeight,
-                          child: Row(
-                            children: [
-
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                  child: MediaItemView.byExtension(
-                    item: controller.currentItem,
-                    heroTag: controller.currentItem.let<String?>((T item) => heroTag?.call(item)),
-                    thumbnail: controller.currentItem.let<ui.Image?>((T item) => thumbnail?.call(item)),
-                    onDisplayPanel: (MediaDisplayablePanel panel){
-                      WidgetsBinding.instance.addPostFrameCallback((_){
-                        panelValue.value = panel;
-                      });
-                    }
-                  ),
-                );
-              },
+            child: MediaItemView.byExtension(
+              item: controller.currentItem,
+              heroTag: controller.currentItem.let<String?>((T item) => heroTag?.call(item)),
+              thumbnail: controller.currentItem.let<ui.Image?>((T item) => thumbnail?.call(item)),
+              onDisplayPanel: (MediaDisplayablePanel panel){
+                WidgetsBinding.instance.addPostFrameCallback((_){
+                  panelValue.value = panel;
+                });
+              }
             ),
           ),
+        );
+      },
+    );
 
-          // Positioned(
-          //   left: 0,
-          //   top: 0,
-          //   bottom: 0,
-          //   width: 60,
-          //   child: HookBuilder(
-          //     builder: (BuildContext context){
-          //       final ValueNotifier<bool> hovered = useState(false);
-          //       return MouseRegion(
-          //         onEnter: (_){
-          //           hovered.value = true;
-          //         },
-          //         onExit: (_){
-          //           hovered.value = false;
-          //         },
-          //         onHover: (_){
-          //           hovered.value = true;
-          //         },
-          //         child: GestureDetector(
-          //           onTap: (){
-          //             controller.previous();
-          //           },
-          //           child: AnimatedOpacity(
-          //             opacity: hovered.value ? 1 : 0,
-          //             duration: const Duration(milliseconds: 100),
-          //             child: ClipRect(
-          //               child: BackdropFilter(
-          //                 filter: .blur(sigmaX: 10, sigmaY: 10),
-          //                 child: Center(
-          //                   child: Icon(FLucideIcons.arrowLeft),
-          //                 ),
-          //               ),
-          //             ),
-          //           ),
-          //         ),
-          //       );
-          //     },
-          //   ),
-          // ),
-          //
-          // Positioned(
-          //   top: 0,
-          //   right: 0,
-          //   bottom: 0,
-          //   width: 60,
-          //   child: HookBuilder(
-          //     builder: (BuildContext context){
-          //       final ValueNotifier<bool> hovered = useState(false);
-          //       return MouseRegion(
-          //         onEnter: (_){
-          //           hovered.value = true;
-          //         },
-          //         onExit: (_){
-          //           hovered.value = false;
-          //         },
-          //         onHover: (_){
-          //           hovered.value = true;
-          //         },
-          //         child: GestureDetector(
-          //           onTap: (){
-          //             controller.next();
-          //           },
-          //           child: AnimatedOpacity(
-          //             opacity: hovered.value ? 1 : 0,
-          //             duration: const Duration(milliseconds: 100),
-          //             child: ClipRect(
-          //               child: BackdropFilter(
-          //                 filter: .blur(sigmaX: 10, sigmaY: 10),
-          //                 child: Center(
-          //                   child: Icon(FLucideIcons.arrowRight),
-          //                 ),
-          //               ),
-          //             ),
-          //           ),
-          //         ),
-          //       );
-          //     },
-          //   ),
-          // ),
-        ],
-      ),
+    return ColoredBox(
+      color: context.theme.colors.background,
+      child: child,
     );
   }
 }
@@ -488,6 +455,48 @@ class MediaFilmstrip<T extends MediaItem> extends HookWidget{
             },
           );
         },
+      ),
+    );
+  }
+}
+
+// TODO canContinuous 长按时触发多次 onTrigger
+class MediaViewerNavigationButton extends HookWidget{
+  final bool canContinuous;
+  final void Function()? onTrigger;
+  final Widget child;
+
+  const MediaViewerNavigationButton({
+    super.key,
+    this.canContinuous = true,
+    this.onTrigger,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context){
+    final ValueNotifier<bool> hovered = useState(false);
+
+    return MouseRegion(
+      onEnter: (_){
+        hovered.value = true;
+      },
+      onExit: (_){
+        hovered.value = false;
+      },
+      onHover: (_){
+        hovered.value = true;
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTrigger,
+        child: Center(
+          child: AnimatedOpacity(
+            opacity: hovered.value ? 1 : 0,
+            duration: const Duration(milliseconds: 100),
+            child: child,
+          ),
+        ),
       ),
     );
   }
