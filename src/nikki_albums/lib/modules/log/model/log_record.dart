@@ -5,6 +5,7 @@ import "log_level.dart";
 typedef LogFields = Map<String, dynamic>;
 
 class LogRecord{
+  final DateTime time;
   final LogLevel level;
   final String name;
   final String message;
@@ -13,6 +14,7 @@ class LogRecord{
   final StackTrace? stackTrace;
 
   const LogRecord({
+    required this.time,
     required this.level,
     required this.name,
     required this.message,

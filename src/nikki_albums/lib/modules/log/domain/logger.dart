@@ -72,6 +72,7 @@ class NamedLogger{
 
   void log(LogLevel level, String message, {LogFields? fields}){
     return logger.record(LogRecord(
+      time: DateTime.timestamp(),
       level: level,
       message: message,
       name: name,
@@ -105,6 +106,7 @@ class NamedLogger{
 
   void exception(Object? error, StackTrace? stackTrace, {String message = "", LogFields? fields}){
     return logger.record(LogRecord(
+      time: DateTime.timestamp(),
       level: .exception,
       message: message,
       name: name,
