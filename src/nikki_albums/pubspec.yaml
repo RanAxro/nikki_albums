@@ -63,6 +63,7 @@ dependencies:
     git:
       url: https://github.com/skalio/native-file-explorer-launcher
       ref: v2
+  colorize: ^3.0.0
 
 
   #  hive: ^2.2.3

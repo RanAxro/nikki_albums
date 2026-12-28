@@ -1,4 +1,3 @@
-
 enum LogLevel{
   all(0),
   debug(1),
