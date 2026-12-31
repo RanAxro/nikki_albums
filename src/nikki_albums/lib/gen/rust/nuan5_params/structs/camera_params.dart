@@ -3,12 +3,12 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../../frb_generated.dart';
-import 'nikki_photo_params.dart';
+import "../../frb_generated.dart";
+import "nikki_photo_params.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
-part 'camera_params.freezed.dart';
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
+import "package:freezed_annotation/freezed_annotation.dart" hide protected;
+part "camera_params.freezed.dart";
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`
 

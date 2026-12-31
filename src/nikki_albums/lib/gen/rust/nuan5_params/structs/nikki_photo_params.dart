@@ -3,15 +3,15 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../../frb_generated.dart';
-import 'cloth.dart';
-import 'eureka.dart';
+import "../../frb_generated.dart";
+import "cloth.dart";
+import "eureka.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
+import "package:freezed_annotation/freezed_annotation.dart" hide protected;
 
-import 'world.dart';
-part 'nikki_photo_params.freezed.dart';
+import "world.dart";
+part "nikki_photo_params.freezed.dart";
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `NikkiPhotoMainParams`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`

@@ -3,18 +3,18 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../../frb_generated.dart';
-import '../archive.dart';
-import '../error.dart';
-import '../file.dart';
+import "../../frb_generated.dart";
+import "../archive.dart";
+import "../error.dart";
+import "../file.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
 
-// These functions are ignored because they are not marked as `pub`: `check_existing_path_chain`, `create_destination_directory`, `create_empty_archive`, `create_impl`, `create_temporary_file`, `extract_entry_to`, `extract_multi_impl`, `extract_plan`, `extract_plans_parallel`, `open_existing_impl`, `open_impl`, `path_key`, `preflight_entries`, `prepare_extraction`, `read_entry`, `remove_existing_destination`, `system_time_from_unix`
+// These functions are ignored because they are not marked as `pub`: `check_existing_path_chain`, `create_destination_directory`, `create_empty_archive`, `create_temporary_file`, `extract_entry_to`, `extract_multi_impl`, `extract_plan`, `extract_plans_parallel`, `extract_plans_sequential`, `path_key`, `preflight_entries`, `prepare_extraction`, `read_entry`, `remove_existing_destination`, `system_time_from_unix`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PlannedEntry`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ZipArchive>>
-abstract class ZipArchive implements RustOpaqueInterface, Archive {
+abstract class ZipArchive implements RustOpaqueInterface, Archive, ArchiveFS {
   @override
   Future<String> comment();
 

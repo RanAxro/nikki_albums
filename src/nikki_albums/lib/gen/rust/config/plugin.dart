@@ -3,14 +3,14 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../frb_generated.dart';
-import 'common/platform.dart';
+import "../frb_generated.dart";
+import "common/platform.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
+import "package:freezed_annotation/freezed_annotation.dart" hide protected;
 
-import 'rules/text_rule.dart';
-part 'plugin.freezed.dart';
+import "rules/text_rule.dart";
+part "plugin.freezed.dart";
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PluginSource`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`

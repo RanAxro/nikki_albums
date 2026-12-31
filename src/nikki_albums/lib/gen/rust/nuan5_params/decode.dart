@@ -3,22 +3,22 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../frb_generated.dart';
-import 'decrypt.dart';
+import "../frb_generated.dart";
+import "decrypt.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
+import "package:freezed_annotation/freezed_annotation.dart" hide protected;
 
-import 'structs/building_params.dart';
-import 'structs/camera_params.dart';
-import 'structs/clock_in_photo_params.dart';
-import 'structs/cloth.dart';
-import 'structs/cloth_diy_params.dart';
-import 'structs/collage_params.dart';
-import 'structs/eureka.dart';
-import 'structs/nikki_photo_params.dart';
-import 'structs/world.dart';
-part 'decode.freezed.dart';
+import "structs/building_params.dart";
+import "structs/camera_params.dart";
+import "structs/clock_in_photo_params.dart";
+import "structs/cloth.dart";
+import "structs/cloth_diy_params.dart";
+import "structs/collage_params.dart";
+import "structs/eureka.dart";
+import "structs/nikki_photo_params.dart";
+import "structs/world.dart";
+part "decode.freezed.dart";
 
 // These functions are ignored because they are not marked as `pub`: `get_flag`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `MediaStreamCallbackContext`

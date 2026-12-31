@@ -3,12 +3,12 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../../frb_generated.dart';
-import 'icon_rule.dart';
+import "../../frb_generated.dart";
+import "icon_rule.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
-part 'image_rule.freezed.dart';
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
+import "package:freezed_annotation/freezed_annotation.dart" hide protected;
+part "image_rule.freezed.dart";
 
 class IconImageRule {
   final IconRule icon;

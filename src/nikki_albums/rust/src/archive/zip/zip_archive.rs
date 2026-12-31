@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
@@ -8,239 +8,44 @@ use std::time::{Duration, SystemTime};
 use flutter_rust_bridge::frb;
 use rayon::prelude::*;
 
-use crate::archive::archive::Archive;
-use crate::archive::error::ArchiveError;
-use crate::archive::file::ArchiveFileStat;
+use super::super::archive::{Archive, ArchiveFS};
+use super::super::error::ArchiveError;
+use super::super::file::ArchiveFileStat;
 
 use super::zip_file::archive_file_timestamps;
+
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[frb(opaque)]
-pub struct ZipArchive {
+pub struct ZipArchive{
   path: PathBuf,
   z_archive: zip::ZipArchive<File>,
 }
 
-struct PlannedEntry {
-  index: usize,
-  relative_path: PathBuf,
-  is_dir: bool,
-  is_symlink: bool,
-  is_encrypted: bool,
+pub(super) struct PlannedEntry{
+  pub(super) index: usize,
+  pub(super) relative_path: PathBuf,
+  pub(super) is_dir: bool,
+  pub(super) is_symlink: bool,
+  pub(super) is_encrypted: bool,
 }
 
-impl ZipArchive {
-  fn open_impl(path: String, auto_create: bool) -> Result<Self, ArchiveError> {
-    let path = PathBuf::from(path);
-
-    match fs::symlink_metadata(&path) {
-      Ok(_) => {}
-      Err(error) if error.kind() == io::ErrorKind::NotFound && auto_create => {
-        create_empty_archive(&path)?;
-      }
-      Err(error) => return Err(error.into()),
-    }
-
-    let file = File::open(&path)?;
-    let z_archive = zip::ZipArchive::new(file)?;
-    Ok(Self { path, z_archive })
-  }
-
-  fn create_impl(path: String, overwrite: bool) -> Result<Self, ArchiveError> {
-    let path = PathBuf::from(path);
-
-    if let Some(parent) = path
-      .parent()
-      .filter(|parent| !parent.as_os_str().is_empty())
-    {
-      fs::create_dir_all(parent)?;
-    }
-
-    match fs::symlink_metadata(&path) {
-      Ok(metadata) => {
-        if metadata.is_dir() || !overwrite {
-          return Err(ArchiveError::DestinationExists);
-        }
-        if metadata.file_type().is_symlink() {
-          remove_existing_destination(&path, &metadata)?;
-        }
-      }
-      Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-      Err(error) => return Err(error.into()),
-    }
-
-    let file = File::create(&path)?;
-    zip::ZipWriter::new(file).finish()?;
-    Self::open_existing_impl(path)
-  }
-
-  fn open_existing_impl(path: PathBuf) -> Result<Self, ArchiveError> {
-    let file = File::open(&path)?;
-    let z_archive = zip::ZipArchive::new(file)?;
-    Ok(Self { path, z_archive })
-  }
-
-  fn preflight_entries(
-    &mut self,
-    file_numbers: &[usize],
-    directory: &Path,
-    overwrite: bool,
-    allow_encrypted: bool,
-  ) -> Result<Vec<PlannedEntry>, ArchiveError> {
-    let destination_exists = match fs::symlink_metadata(directory) {
-      Ok(_) => {
-        if !fs::metadata(directory)?.is_dir() {
-          return Err(ArchiveError::DestinationExists);
-        }
-        true
-      }
-      Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-      Err(error) => return Err(error.into()),
-    };
-
-    let canonical_destination = if destination_exists {
-      Some(directory.canonicalize()?)
-    } else {
-      None
-    };
-
-    let mut plans = Vec::new();
-    let mut planned_paths = HashMap::<String, bool>::new();
-
-    for &index in file_numbers {
-      let file = self.z_archive.by_index_raw(index)?;
-      if file.encrypted() && !allow_encrypted {
-        return Err(ArchiveError::PasswordRequired);
-      }
-
-      let relative_path = file
-        .enclosed_name()
-        .filter(|path| !path.as_os_str().is_empty())
-        .ok_or(ArchiveError::InvalidEntryName)?;
-      let key = path_key(&relative_path);
-
-      if planned_paths.insert(key.clone(), file.is_dir()).is_some() {
-        return Err(ArchiveError::EntryAlreadyExists);
-      }
-
-      if let Some(canonical_destination) = &canonical_destination {
-        check_existing_path_chain(canonical_destination, directory, &relative_path)?;
-
-        if let Ok(metadata) = fs::symlink_metadata(directory.join(&relative_path)) {
-          let compatible_directory =
-            file.is_dir() && metadata.is_dir() && !metadata.file_type().is_symlink();
-          if !overwrite && !compatible_directory {
-            return Err(ArchiveError::DestinationExists);
-          }
-          if !file.is_dir() && metadata.is_dir() {
-            return Err(ArchiveError::DestinationExists);
-          }
-        }
-      }
-
-      plans.push(PlannedEntry {
-        index,
-        relative_path,
-        is_dir: file.is_dir(),
-        is_symlink: file.is_symlink(),
-        is_encrypted: file.encrypted(),
-      });
-    }
-
-    for plan in &plans {
-      let mut parent = plan.relative_path.parent();
-      while let Some(path) = parent {
-        if !path.as_os_str().is_empty()
-          && matches!(planned_paths.get(&path_key(path)), Some(false))
-        {
-          return Err(ArchiveError::EntryAlreadyExists);
-        }
-        parent = path.parent();
-      }
-    }
-
-    Ok(plans)
-  }
-
+impl ZipArchive{
   fn prepare_extraction(
     &mut self,
     file_numbers: &[usize],
     directory: &Path,
     overwrite: bool,
     allow_encrypted: bool,
-  ) -> Result<Vec<PlannedEntry>, ArchiveError> {
-    self.preflight_entries(file_numbers, directory, overwrite, allow_encrypted)
-  }
-
-  fn extract_entry_to(
-    file: &mut zip::read::ZipFile<'_, File>,
-    destination: &Path,
-    overwrite: bool,
-  ) -> Result<(), ArchiveError> {
-    if destination.as_os_str().is_empty() {
-      return Err(ArchiveError::InvalidEntryName);
-    }
-    if file.is_symlink() {
-      return Err(ArchiveError::InvalidEntryName);
-    }
-
-    if file.is_dir() {
-      return create_destination_directory(destination, overwrite);
-    }
-
-    let parent = destination
-      .parent()
-      .filter(|parent| !parent.as_os_str().is_empty())
-      .unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(parent)?;
-
-    if let Ok(metadata) = fs::symlink_metadata(destination) {
-      if metadata.is_dir() {
-        return Err(ArchiveError::DestinationExists);
-      }
-      if !overwrite {
-        return Err(ArchiveError::DestinationExists);
-      }
-    }
-
-    let (temporary_path, mut temporary_file) = create_temporary_file(parent)?;
-    let extraction_result = (|| -> Result<(), ArchiveError> {
-      let copied = io::copy(file, &mut temporary_file)?;
-      if copied != file.size() {
-        return Err(ArchiveError::InvalidArchive);
-      }
-      temporary_file.flush()?;
-
-      let (_, modified, accessed) = archive_file_timestamps(file);
-      let mut file_times = fs::FileTimes::new();
-      if let Some(modified) = modified.and_then(system_time_from_unix) {
-        file_times = file_times.set_modified(modified);
-      }
-      if let Some(accessed) = accessed.and_then(system_time_from_unix) {
-        file_times = file_times.set_accessed(accessed);
-      }
-      temporary_file.set_times(file_times)?;
-      drop(temporary_file);
-
-      if let Ok(metadata) = fs::symlink_metadata(destination) {
-        if metadata.is_dir() {
-          return Err(ArchiveError::DestinationExists);
-        }
-        if !overwrite {
-          return Err(ArchiveError::DestinationExists);
-        }
-        remove_existing_destination(destination, &metadata)?;
-      }
-
-      fs::rename(&temporary_path, destination)?;
-      Ok(())
-    })();
-
-    if extraction_result.is_err() {
-      let _ = fs::remove_file(&temporary_path);
-    }
-    extraction_result
+  ) -> Result<Vec<PlannedEntry>, ArchiveError>{
+    preflight_entries(
+      &mut self.z_archive,
+      file_numbers,
+      directory,
+      overwrite,
+      allow_encrypted,
+    )
   }
 
   fn extract_multi_impl(
@@ -249,13 +54,12 @@ impl ZipArchive {
     directory: PathBuf,
     overwrite: bool,
     password: Option<String>,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     if file_numbers.is_empty() {
       return Ok(());
     }
 
-    let plans =
-      self.prepare_extraction(&file_numbers, &directory, overwrite, password.is_some())?;
+    let plans = self.prepare_extraction(&file_numbers, &directory, overwrite, password.is_some())?;
     if plans.iter().any(|plan| plan.is_symlink) {
       return Err(ArchiveError::InvalidEntryName);
     }
@@ -272,45 +76,86 @@ impl ZipArchive {
   }
 }
 
-impl Archive for ZipArchive {
-  fn open(path: String, auto_create: bool) -> Result<Self, ArchiveError> {
-    Self::open_impl(path, auto_create)
+impl ArchiveFS for ZipArchive{
+  fn open(path: String, auto_create: bool) -> Result<Self, ArchiveError>{
+    let path = PathBuf::from(path);
+
+    match fs::symlink_metadata(&path){
+      Ok(_) => {}
+      Err(error) if error.kind() == io::ErrorKind::NotFound && auto_create => {
+        create_empty_archive(&path)?;
+      }
+      Err(error) => return Err(error.into()),
+    }
+
+    let file = File::open(&path)?;
+    let z_archive = zip::ZipArchive::new(file)?;
+    Ok(Self{ path, z_archive })
   }
 
-  fn create(path: String, overwrite: bool) -> Result<Self, ArchiveError> {
-    Self::create_impl(path, overwrite)
+  fn create(path: String, overwrite: bool) -> Result<Self, ArchiveError>{
+    let path = PathBuf::from(path);
+
+    if let Some(parent) = path
+      .parent()
+      .filter(|parent| !parent.as_os_str().is_empty())
+    {
+      fs::create_dir_all(parent)?;
+    }
+
+    match fs::symlink_metadata(&path){
+      Ok(metadata) => {
+        if metadata.is_dir() || !overwrite {
+          return Err(ArchiveError::DestinationExists);
+        }
+        if metadata.file_type().is_symlink() {
+          remove_existing_destination(&path, &metadata)?;
+        }
+      }
+      Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+      Err(error) => return Err(error.into()),
+    }
+
+    let file = File::create(&path)?;
+    zip::ZipWriter::new(file).finish()?;
+    Self::open_existing(path.to_string_lossy().into_owned())
   }
 
-  fn open_existing(path: String) -> Result<Self, ArchiveError> {
-    Self::open_existing_impl(PathBuf::from(path))
+  fn open_existing(path: String) -> Result<Self, ArchiveError>{
+    let path = PathBuf::from(path);
+    let file = File::open(&path)?;
+    let z_archive = zip::ZipArchive::new(file)?;
+    Ok(Self{ path, z_archive })
   }
 
-  fn path(&self) -> String {
+  fn path(&self) -> String{
     self.path.to_string_lossy().into_owned()
   }
+}
 
-  fn len(&self) -> usize {
+impl Archive for ZipArchive{
+  fn len(&self) -> usize{
     self.z_archive.len()
   }
 
-  fn comment(&self) -> String {
+  fn comment(&self) -> String{
     String::from_utf8_lossy(self.z_archive.comment()).into_owned()
   }
 
-  fn filenames(&self) -> Vec<String> {
+  fn filenames(&self) -> Vec<String>{
     self.z_archive.file_names().map(str::to_owned).collect()
   }
 
-  fn index_of(&self, name: &str) -> Option<usize> {
+  fn index_of(&self, name: &str) -> Option<usize>{
     self.z_archive.index_for_name(name)
   }
 
-  fn stat_by_index(&mut self, file_number: usize) -> Result<ArchiveFileStat, ArchiveError> {
+  fn stat_by_index(&mut self, file_number: usize) -> Result<ArchiveFileStat, ArchiveError>{
     let file = self.z_archive.by_index_raw(file_number)?;
     Ok(ArchiveFileStat::from_zip_file(&file))
   }
 
-  fn read_by_index(&mut self, file_number: usize) -> Result<Vec<u8>, ArchiveError> {
+  fn read_by_index(&mut self, file_number: usize) -> Result<Vec<u8>, ArchiveError>{
     let mut file = self.z_archive.by_index(file_number)?;
     read_entry(&mut file)
   }
@@ -319,7 +164,7 @@ impl Archive for ZipArchive {
     &mut self,
     file_number: usize,
     password: String,
-  ) -> Result<Vec<u8>, ArchiveError> {
+  ) -> Result<Vec<u8>, ArchiveError>{
     let mut file = self
       .z_archive
       .by_index_decrypt(file_number, password.as_bytes())?;
@@ -331,9 +176,9 @@ impl Archive for ZipArchive {
     file_number: usize,
     destination: String,
     overwrite: bool,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let mut file = self.z_archive.by_index(file_number)?;
-    Self::extract_entry_to(&mut file, Path::new(&destination), overwrite)
+    extract_entry_to(&mut file, Path::new(&destination), overwrite)
   }
 
   fn extract_by_index_with_password(
@@ -342,14 +187,38 @@ impl Archive for ZipArchive {
     destination: String,
     overwrite: bool,
     password: String,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let mut file = self
       .z_archive
       .by_index_decrypt(file_number, password.as_bytes())?;
-    Self::extract_entry_to(&mut file, Path::new(&destination), overwrite)
+    extract_entry_to(&mut file, Path::new(&destination), overwrite)
   }
 
-  fn extract_all(&mut self, directory: String, overwrite: bool) -> Result<(), ArchiveError> {
+  fn extract_multi_by_index(
+    &mut self,
+    file_numbers: Vec<usize>,
+    directory: String,
+    overwrite: bool,
+  ) -> Result<(), ArchiveError>{
+    self.extract_multi_impl(file_numbers, PathBuf::from(directory), overwrite, None)
+  }
+
+  fn extract_multi_by_index_with_password(
+    &mut self,
+    file_numbers: Vec<usize>,
+    directory: String,
+    overwrite: bool,
+    password: String,
+  ) -> Result<(), ArchiveError>{
+    self.extract_multi_impl(
+      file_numbers,
+      PathBuf::from(directory),
+      overwrite,
+      Some(password),
+    )
+  }
+
+  fn extract_all(&mut self, directory: String, overwrite: bool) -> Result<(), ArchiveError>{
     let directory = PathBuf::from(directory);
     let file_numbers: Vec<_> = (0..self.len()).collect();
     let plans = self.prepare_extraction(&file_numbers, &directory, overwrite, false)?;
@@ -358,7 +227,7 @@ impl Archive for ZipArchive {
     if plans.iter().any(|plan| plan.is_symlink) {
       self.z_archive.extract(&directory)?;
       Ok(())
-    } else {
+    }else{
       extract_plans_parallel(&self.path, &directory, plans, overwrite, None)
     }
   }
@@ -368,7 +237,7 @@ impl Archive for ZipArchive {
     directory: String,
     overwrite: bool,
     password: String,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let directory = PathBuf::from(directory);
     let file_numbers: Vec<_> = (0..self.len()).collect();
     let plans = self.prepare_extraction(&file_numbers, &directory, overwrite, true)?;
@@ -386,33 +255,9 @@ impl Archive for ZipArchive {
       Some(password.as_str()),
     )
   }
-
-  fn extract_multi_by_index(
-    &mut self,
-    file_numbers: Vec<usize>,
-    directory: String,
-    overwrite: bool,
-  ) -> Result<(), ArchiveError> {
-    self.extract_multi_impl(file_numbers, PathBuf::from(directory), overwrite, None)
-  }
-
-  fn extract_multi_by_index_with_password(
-    &mut self,
-    file_numbers: Vec<usize>,
-    directory: String,
-    overwrite: bool,
-    password: String,
-  ) -> Result<(), ArchiveError> {
-    self.extract_multi_impl(
-      file_numbers,
-      PathBuf::from(directory),
-      overwrite,
-      Some(password),
-    )
-  }
 }
 
-fn create_empty_archive(path: &Path) -> Result<(), ArchiveError> {
+fn create_empty_archive(path: &Path) -> Result<(), ArchiveError>{
   if let Some(parent) = path
     .parent()
     .filter(|parent| !parent.as_os_str().is_empty())
@@ -424,7 +269,9 @@ fn create_empty_archive(path: &Path) -> Result<(), ArchiveError> {
   Ok(())
 }
 
-fn read_entry(file: &mut zip::read::ZipFile<'_, File>) -> Result<Vec<u8>, ArchiveError> {
+pub(super) fn read_entry<R: Read + Seek>(
+  file: &mut zip::read::ZipFile<'_, R>,
+) -> Result<Vec<u8>, ArchiveError>{
   let mut data = Vec::new();
   file.read_to_end(&mut data)?;
   if data.len() as u64 != file.size() {
@@ -433,7 +280,187 @@ fn read_entry(file: &mut zip::read::ZipFile<'_, File>) -> Result<Vec<u8>, Archiv
   Ok(data)
 }
 
-fn create_destination_directory(destination: &Path, overwrite: bool) -> Result<(), ArchiveError> {
+pub(super) fn preflight_entries<R: Read + Seek>(
+  archive: &mut zip::ZipArchive<R>,
+  file_numbers: &[usize],
+  directory: &Path,
+  overwrite: bool,
+  allow_encrypted: bool,
+) -> Result<Vec<PlannedEntry>, ArchiveError>{
+  let destination_exists = match fs::symlink_metadata(directory){
+    Ok(_) => {
+      if !fs::metadata(directory)?.is_dir() {
+        return Err(ArchiveError::DestinationExists);
+      }
+      true
+    }
+    Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+    Err(error) => return Err(error.into()),
+  };
+
+  let canonical_destination = if destination_exists {
+    Some(directory.canonicalize()?)
+  } else {
+    None
+  };
+
+  let mut plans = Vec::new();
+  let mut planned_paths = HashMap::<String, bool>::new();
+
+  for &index in file_numbers {
+    let file = archive.by_index_raw(index)?;
+    if file.encrypted() && !allow_encrypted {
+      return Err(ArchiveError::PasswordRequired);
+    }
+
+    let relative_path = file
+      .enclosed_name()
+      .filter(|path| !path.as_os_str().is_empty())
+      .ok_or(ArchiveError::InvalidEntryName)?;
+    let key = path_key(&relative_path);
+
+    if planned_paths.insert(key, file.is_dir()).is_some() {
+      return Err(ArchiveError::EntryAlreadyExists);
+    }
+
+    if let Some(canonical_destination) = &canonical_destination {
+      check_existing_path_chain(canonical_destination, directory, &relative_path)?;
+
+      if let Ok(metadata) = fs::symlink_metadata(directory.join(&relative_path)) {
+        let compatible_directory =
+          file.is_dir() && metadata.is_dir() && !metadata.file_type().is_symlink();
+        if !overwrite && !compatible_directory {
+          return Err(ArchiveError::DestinationExists);
+        }
+        if !file.is_dir() && metadata.is_dir() {
+          return Err(ArchiveError::DestinationExists);
+        }
+      }
+    }
+
+    plans.push(PlannedEntry{
+      index,
+      relative_path,
+      is_dir: file.is_dir(),
+      is_symlink: file.is_symlink(),
+      is_encrypted: file.encrypted(),
+    });
+  }
+
+  for plan in &plans {
+    let mut parent = plan.relative_path.parent();
+    while let Some(path) = parent {
+      if !path.as_os_str().is_empty() && matches!(planned_paths.get(&path_key(path)), Some(false)) {
+        return Err(ArchiveError::EntryAlreadyExists);
+      }
+      parent = path.parent();
+    }
+  }
+
+  Ok(plans)
+}
+
+pub(super) fn extract_entry_to<R: Read + Seek>(
+  file: &mut zip::read::ZipFile<'_, R>,
+  destination: &Path,
+  overwrite: bool,
+) -> Result<(), ArchiveError>{
+  if destination.as_os_str().is_empty() {
+    return Err(ArchiveError::InvalidEntryName);
+  }
+  if file.is_symlink() {
+    return Err(ArchiveError::InvalidEntryName);
+  }
+
+  if file.is_dir() {
+    return create_destination_directory(destination, overwrite);
+  }
+
+  let parent = destination
+    .parent()
+    .filter(|parent| !parent.as_os_str().is_empty())
+    .unwrap_or_else(|| Path::new("."));
+  fs::create_dir_all(parent)?;
+
+  if let Ok(metadata) = fs::symlink_metadata(destination) {
+    if metadata.is_dir() {
+      return Err(ArchiveError::DestinationExists);
+    }
+    if !overwrite {
+      return Err(ArchiveError::DestinationExists);
+    }
+  }
+
+  let (temporary_path, mut temporary_file) = create_temporary_file(parent)?;
+  let extraction_result = (|| -> Result<(), ArchiveError>{
+    let copied = io::copy(file, &mut temporary_file)?;
+    if copied != file.size() {
+      return Err(ArchiveError::InvalidArchive);
+    }
+    temporary_file.flush()?;
+
+    let (_, modified, accessed) = archive_file_timestamps(file);
+    let mut file_times = fs::FileTimes::new();
+    if let Some(modified) = modified.and_then(system_time_from_unix) {
+      file_times = file_times.set_modified(modified);
+    }
+    if let Some(accessed) = accessed.and_then(system_time_from_unix) {
+      file_times = file_times.set_accessed(accessed);
+    }
+    temporary_file.set_times(file_times)?;
+    drop(temporary_file);
+
+    if let Ok(metadata) = fs::symlink_metadata(destination) {
+      if metadata.is_dir() {
+        return Err(ArchiveError::DestinationExists);
+      }
+      if !overwrite {
+        return Err(ArchiveError::DestinationExists);
+      }
+      remove_existing_destination(destination, &metadata)?;
+    }
+
+    fs::rename(&temporary_path, destination)?;
+    Ok(())
+  })();
+
+  if extraction_result.is_err() {
+    let _ = fs::remove_file(&temporary_path);
+  }
+  extraction_result
+}
+
+pub(super) fn extract_plans_sequential<R: Read + Seek>(
+  archive: &mut zip::ZipArchive<R>,
+  directory: &Path,
+  plans: Vec<PlannedEntry>,
+  overwrite: bool,
+  password: Option<&str>,
+) -> Result<(), ArchiveError>{
+  fs::create_dir_all(directory)?;
+  for plan in plans {
+    let destination = directory.join(&plan.relative_path);
+    if plan.is_dir {
+      create_destination_directory(&destination, overwrite)?;
+      continue;
+    }
+    if plan.is_symlink {
+      return Err(ArchiveError::InvalidEntryName);
+    }
+    if plan.is_encrypted && password.is_none() {
+      return Err(ArchiveError::PasswordRequired);
+    }
+
+    let mut entry = match password {
+      Some(password) => archive.by_index_decrypt(plan.index, password.as_bytes())?,
+      None => archive.by_index(plan.index)?,
+    };
+    extract_entry_to(&mut entry, &destination, overwrite)?;
+  }
+  Ok(())
+}
+
+fn create_destination_directory(destination: &Path, overwrite: bool) -> Result<(), ArchiveError>{
   if let Ok(metadata) = fs::symlink_metadata(destination) {
     if metadata.is_dir() && !metadata.file_type().is_symlink() {
       return Ok(());
@@ -447,18 +474,18 @@ fn create_destination_directory(destination: &Path, overwrite: bool) -> Result<(
   Ok(())
 }
 
-fn remove_existing_destination(destination: &Path, metadata: &fs::Metadata) -> io::Result<()> {
+fn remove_existing_destination(destination: &Path, metadata: &fs::Metadata) -> io::Result<()>{
   let is_directory = if metadata.file_type().is_symlink() {
     fs::metadata(destination)
       .map(|target| target.is_dir())
       .unwrap_or(false)
-  } else {
+  }else{
     metadata.is_dir()
   };
 
   if is_directory {
     fs::remove_dir(destination)
-  } else {
+  }else{
     fs::remove_file(destination)
   }
 }
@@ -467,7 +494,7 @@ fn check_existing_path_chain(
   canonical_destination: &Path,
   extraction_root: &Path,
   relative_path: &Path,
-) -> Result<(), ArchiveError> {
+) -> Result<(), ArchiveError>{
   let mut current = extraction_root.to_path_buf();
   let mut components = relative_path.components().peekable();
 
@@ -477,7 +504,7 @@ fn check_existing_path_chain(
       break;
     }
 
-    match fs::symlink_metadata(&current) {
+    match fs::symlink_metadata(&current){
       Ok(metadata) if metadata.file_type().is_symlink() => {
         let target = current.canonicalize()?;
         if !target.starts_with(canonical_destination) {
@@ -496,11 +523,11 @@ fn check_existing_path_chain(
   Ok(())
 }
 
-fn create_temporary_file(parent: &Path) -> Result<(PathBuf, File), ArchiveError> {
+fn create_temporary_file(parent: &Path) -> Result<(PathBuf, File), ArchiveError>{
   for _ in 0..128 {
     let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let path = parent.join(format!(".nikki-zip-{}-{sequence}.tmp", std::process::id()));
-    match OpenOptions::new().write(true).create_new(true).open(&path) {
+    match OpenOptions::new().write(true).create_new(true).open(&path){
       Ok(file) => return Ok((path, file)),
       Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
       Err(error) => return Err(error.into()),
@@ -515,14 +542,14 @@ fn extract_plans_parallel(
   plans: Vec<PlannedEntry>,
   overwrite: bool,
   password: Option<&str>,
-) -> Result<(), ArchiveError> {
+) -> Result<(), ArchiveError>{
   fs::create_dir_all(directory)?;
   if plans.is_empty() {
     return Ok(());
   }
 
   let chunk_size = plans.len().div_ceil(rayon::current_num_threads()).max(1);
-  plans.par_chunks(chunk_size).try_for_each(|plans| {
+  plans.par_chunks(chunk_size).try_for_each(|plans|{
     let mut archive = None;
     for plan in plans {
       extract_plan(
@@ -545,7 +572,7 @@ fn extract_plan(
   overwrite: bool,
   password: Option<&str>,
   archive: &mut Option<zip::ZipArchive<File>>,
-) -> Result<(), ArchiveError> {
+) -> Result<(), ArchiveError>{
   let destination = directory.join(&plan.relative_path);
   if plan.is_dir {
     return create_destination_directory(&destination, overwrite);
@@ -565,23 +592,23 @@ fn extract_plan(
     Some(password) => archive.by_index_decrypt(plan.index, password.as_bytes())?,
     None => archive.by_index(plan.index)?,
   };
-  ZipArchive::extract_entry_to(&mut entry, &destination, overwrite)
+  extract_entry_to(&mut entry, &destination, overwrite)
 }
 
-fn system_time_from_unix(seconds: i64) -> Option<SystemTime> {
+fn system_time_from_unix(seconds: i64) -> Option<SystemTime>{
   let duration = Duration::from_secs(seconds.unsigned_abs());
   if seconds >= 0 {
     SystemTime::UNIX_EPOCH.checked_add(duration)
-  } else {
+  }else{
     SystemTime::UNIX_EPOCH.checked_sub(duration)
   }
 }
 
-fn path_key(path: &Path) -> String {
+fn path_key(path: &Path) -> String{
   let path = path.to_string_lossy();
   if cfg!(windows) {
     path.to_lowercase()
-  } else {
+  }else{
     path.into_owned()
   }
 }

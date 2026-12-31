@@ -1,34 +1,18 @@
 use crate::archive::error::ArchiveError;
 use crate::archive::file::ArchiveFileStat;
 
-pub trait Archive {
-  /// Open an existing archive.
-  fn open(path: String, auto_create: bool) -> Result<Self, ArchiveError>
-  where
-    Self: Sized;
 
-  /// Create a new, valid empty archive.
-  fn create(path: String, overwrite: bool) -> Result<Self, ArchiveError>
-  where
-    Self: Sized;
-
-  /// Open an existing archive and fail if it does not exist.
-  fn open_existing(path: String) -> Result<Self, ArchiveError>
-  where
-    Self: Sized;
-
-  fn path(&self) -> String;
-
+pub trait Archive{
   fn len(&self) -> usize;
 
-  fn is_empty(&self) -> bool {
+  fn is_empty(&self) -> bool{
     self.len() == 0
   }
 
   fn comment(&self) -> String;
 
   /// Return every entry and its metadata in archive order.
-  fn entries(&mut self) -> Result<Vec<ArchiveFileStat>, ArchiveError> {
+  fn entries(&mut self) -> Result<Vec<ArchiveFileStat>, ArchiveError>{
     let count = self.len();
     let mut entries = Vec::with_capacity(count);
     for index in 0..count {
@@ -41,13 +25,13 @@ pub trait Archive {
 
   fn index_of(&self, name: &str) -> Option<usize>;
 
-  fn contains(&self, name: &str) -> bool {
+  fn contains(&self, name: &str) -> bool{
     self.index_of(name).is_some()
   }
 
   fn stat_by_index(&mut self, file_number: usize) -> Result<ArchiveFileStat, ArchiveError>;
 
-  fn stat_by_name(&mut self, name: String) -> Result<ArchiveFileStat, ArchiveError> {
+  fn stat_by_name(&mut self, name: String) -> Result<ArchiveFileStat, ArchiveError>{
     let file_number = self.index_of(&name).ok_or(ArchiveError::FileNotFound)?;
     self.stat_by_index(file_number)
   }
@@ -63,7 +47,7 @@ pub trait Archive {
   ) -> Result<Vec<u8>, ArchiveError>;
 
   /// Read and decompress one entry by its exact archive name.
-  fn read_by_name(&mut self, name: String) -> Result<Vec<u8>, ArchiveError> {
+  fn read_by_name(&mut self, name: String) -> Result<Vec<u8>, ArchiveError>{
     let file_number = self.index_of(&name).ok_or(ArchiveError::FileNotFound)?;
     self.read_by_index(file_number)
   }
@@ -73,16 +57,16 @@ pub trait Archive {
     &mut self,
     name: String,
     password: String,
-  ) -> Result<Vec<u8>, ArchiveError> {
+  ) -> Result<Vec<u8>, ArchiveError>{
     let file_number = self.index_of(&name).ok_or(ArchiveError::FileNotFound)?;
     self.read_by_index_with_password(file_number, password)
   }
 
-  fn read_string_by_index(&mut self, file_number: usize) -> Result<String, ArchiveError> {
+  fn read_string_by_index(&mut self, file_number: usize) -> Result<String, ArchiveError>{
     Ok(String::from_utf8(self.read_by_index(file_number)?)?)
   }
 
-  fn read_string_by_name(&mut self, name: String) -> Result<String, ArchiveError> {
+  fn read_string_by_name(&mut self, name: String) -> Result<String, ArchiveError>{
     Ok(String::from_utf8(self.read_by_name(name)?)?)
   }
 
@@ -109,7 +93,7 @@ pub trait Archive {
     name: String,
     destination: String,
     overwrite: bool,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let file_number = self.index_of(&name).ok_or(ArchiveError::FileNotFound)?;
     self.extract_by_index(file_number, destination, overwrite)
   }
@@ -121,7 +105,7 @@ pub trait Archive {
     destination: String,
     overwrite: bool,
     password: String,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let file_number = self.index_of(&name).ok_or(ArchiveError::FileNotFound)?;
     self.extract_by_index_with_password(file_number, destination, overwrite, password)
   }
@@ -150,7 +134,7 @@ pub trait Archive {
     names: Vec<String>,
     directory: String,
     overwrite: bool,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let mut file_numbers = Vec::with_capacity(names.len());
     for name in names {
       file_numbers.push(self.index_of(&name).ok_or(ArchiveError::FileNotFound)?);
@@ -165,7 +149,7 @@ pub trait Archive {
     directory: String,
     overwrite: bool,
     password: String,
-  ) -> Result<(), ArchiveError> {
+  ) -> Result<(), ArchiveError>{
     let mut file_numbers = Vec::with_capacity(names.len());
     for name in names {
       file_numbers.push(self.index_of(&name).ok_or(ArchiveError::FileNotFound)?);
@@ -190,4 +174,38 @@ pub trait Archive {
     overwrite: bool,
     password: String,
   ) -> Result<(), ArchiveError>;
+}
+
+pub trait ArchiveFS : Archive{
+  /// Open an existing archive.
+  fn open(path: String, auto_create: bool) -> Result<Self, ArchiveError>
+  where
+    Self: Sized;
+
+  /// Create a new, valid empty archive.
+  fn create(path: String, overwrite: bool) -> Result<Self, ArchiveError>
+  where
+    Self: Sized;
+
+  /// Open an existing archive and fail if it does not exist.
+  fn open_existing(path: String) -> Result<Self, ArchiveError>
+  where
+    Self: Sized;
+
+  fn path(&self) -> String;
+}
+
+pub trait ArchiveMemory : Archive{
+  /// Open an archive from bytes without creating a temporary file.
+  fn from_bytes(bytes: Vec<u8>) -> Result<Self, ArchiveError>
+  where
+    Self: Sized;
+
+  /// Return a copy of the complete archive bytes without consuming it.
+  fn to_bytes(&self) -> Vec<u8>;
+
+  /// Consume the archive and return its backing allocation.
+  fn into_bytes(self) -> Vec<u8>
+  where
+    Self: Sized;
 }

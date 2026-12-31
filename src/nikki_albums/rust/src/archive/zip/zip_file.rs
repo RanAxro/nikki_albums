@@ -1,12 +1,13 @@
 use crate::archive::file::ArchiveFileStat;
 use chrono::NaiveDate;
-use std::fs::File;
+use std::io::{Read, Seek};
 
-impl ArchiveFileStat {
-  pub(super) fn from_zip_file(file: &zip::read::ZipFile<'_, File>) -> Self {
+
+impl ArchiveFileStat{
+  pub(super) fn from_zip_file<R: Read + Seek>(file: &zip::read::ZipFile<'_, R>) -> Self{
     let (changed, modified, accessed) = archive_file_timestamps(file);
 
-    Self {
+    Self{
       is_file: file.is_file(),
       is_dir: file.is_dir(),
       is_symlink: file.is_symlink(),
@@ -23,9 +24,9 @@ impl ArchiveFileStat {
   }
 }
 
-pub(super) fn archive_file_timestamps(
-  file: &zip::read::ZipFile<'_, File>,
-) -> (Option<i64>, Option<i64>, Option<i64>) {
+pub(super) fn archive_file_timestamps<R: Read + Seek>(
+  file: &zip::read::ZipFile<'_, R>,
+) -> (Option<i64>, Option<i64>, Option<i64>){
   let mut ntfs_modified = None;
   let mut ntfs_accessed = None;
   let mut ntfs_changed = None;
@@ -34,7 +35,7 @@ pub(super) fn archive_file_timestamps(
   let mut extended_changed = None;
 
   for field in file.extra_data_fields() {
-    match field {
+    match field{
       zip::ExtraField::Ntfs(ntfs) => {
         ntfs_modified = filetime_to_unix_seconds(ntfs.mtime());
         ntfs_accessed = filetime_to_unix_seconds(ntfs.atime());
@@ -59,14 +60,14 @@ pub(super) fn archive_file_timestamps(
   )
 }
 
-fn dos_datetime_to_unix_seconds(date_time: Option<zip::DateTime>) -> Option<i64> {
+fn dos_datetime_to_unix_seconds(date_time: Option<zip::DateTime>) -> Option<i64>{
   let date_time = date_time?;
   NaiveDate::from_ymd_opt(
     date_time.year() as i32,
     date_time.month() as u32,
     date_time.day() as u32,
   )
-    .and_then(|date| {
+    .and_then(|date|{
       date.and_hms_opt(
         date_time.hour() as u32,
         date_time.minute() as u32,
@@ -76,7 +77,7 @@ fn dos_datetime_to_unix_seconds(date_time: Option<zip::DateTime>) -> Option<i64>
     .map(|date_time| date_time.and_utc().timestamp())
 }
 
-fn filetime_to_unix_seconds(file_time: u64) -> Option<i64> {
+fn filetime_to_unix_seconds(file_time: u64) -> Option<i64>{
   if file_time == 0 {
     return None;
   }
@@ -86,6 +87,6 @@ fn filetime_to_unix_seconds(file_time: u64) -> Option<i64> {
 }
 
 #[allow(deprecated)]
-fn compression_method_id(method: zip::CompressionMethod) -> u16 {
+fn compression_method_id(method: zip::CompressionMethod) -> u16{
   method.to_u16()
 }

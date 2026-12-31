@@ -3,15 +3,15 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../frb_generated.dart';
+import "../frb_generated.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
+import "package:freezed_annotation/freezed_annotation.dart" hide protected;
 
-import 'plugin.dart';
-import 'rules/icon_rule.dart';
-import 'rules/text_rule.dart';
-part 'game.freezed.dart';
+import "plugin.dart";
+import "rules/icon_rule.dart";
+import "rules/text_rule.dart";
+part "game.freezed.dart";
 
 class CustomAccountAdderConfig {
   final TextRule? entranceBtnText;

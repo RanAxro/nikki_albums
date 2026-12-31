@@ -3,11 +3,11 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../frb_generated.dart';
-import 'error.dart';
-import 'file.dart';
+import "../frb_generated.dart";
+import "error.dart";
+import "file.dart";
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart";
 
 abstract class Archive {
   Future<String> comment();
@@ -103,8 +103,6 @@ abstract class Archive {
 
   Future<BigInt> len();
 
-  Future<String> path();
-
   /// Read and decompress one entry by its archive index.
   Future<Uint8List> readByIndex({required BigInt fileNumber});
 
@@ -130,4 +128,16 @@ abstract class Archive {
   Future<ArchiveFileStat> statByIndex({required BigInt fileNumber});
 
   Future<ArchiveFileStat> statByName({required String name});
+}
+
+abstract class ArchiveFS {
+  Future<String> path();
+}
+
+abstract class ArchiveMemory {
+  /// Consume the archive and return its backing allocation.
+  Future<Uint8List> intoBytes();
+
+  /// Return a copy of the complete archive bytes without consuming it.
+  Future<Uint8List> toBytes();
 }
