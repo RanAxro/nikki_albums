@@ -1,6 +1,7 @@
 
 export "directory_plugin_reader.dart";
 export "archive_plugin_reader.dart";
+export "bundle_plugin_reader.dart";
 
 import "package:nikki_albums/gen/rust/config/plugin.dart";
 

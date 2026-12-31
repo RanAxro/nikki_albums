@@ -24,7 +24,7 @@ class DirectoryPluginReader extends PluginReader{
 
   @override
   Future<bool> existFile(String filename) async{
-    final target = p.normalize(p.join(_directory.path, filename));
+    final String target = p.normalize(p.join(_directory.path, filename));
     if(!p.isWithin(_directory.path, target)){
       return false;
     }
@@ -34,7 +34,7 @@ class DirectoryPluginReader extends PluginReader{
 
   @override
   Future<Uint8List> readFile(String filename) async{
-    final target = p.normalize(p.join(_directory.path, filename));
+    final String target = p.normalize(p.join(_directory.path, filename));
     if(!p.isWithin(_directory.path, target)){
       throw FailedReadFileException(_directory.path, filename);
     }
