@@ -9,6 +9,7 @@ import "package:nikki_albums/ui/plugin.dart";
 import "package:nikki_albums/ui/bootstrap.dart";
 import "package:nikki_albums/ui/home.dart";
 import "package:nikki_albums/ui/setting.dart";
+import "package:nikki_albums/ui/debug/debug.dart";
 import "package:nikki_albums/gen/rust/config/game.dart";
 
 import "package:flutter/widgets.dart";
@@ -50,6 +51,8 @@ abstract final class AppRoutes{
   static const String pluginName = "plugin";
   static const String settings = "/settings";
   static const String settingsName = "settings";
+  static const String debug = "/debug";
+  static const String debugName = "debug";
 }
 
 
@@ -85,11 +88,11 @@ final GoRouter appRouter = GoRouter(
             return WindowsClientArea(
               prefix: [
                 GameSelectorPopoverMenu(
-                  builder: (_, controller, _) => GameSelectorButton(controller: controller),
+                  builder: (_, controller, _) => GameSelectorButton(
+                    controller: controller,
+                    missing: Text("Open popover"),
+                  ),
                 ),
-              ],
-              suffix: [
-
               ],
               child: MainShell(navigationShell: navigationShell),
             );

@@ -2,8 +2,10 @@
 import "../../domain/state.dart";
 import "../../domain/window_controller.dart";
 import "package:nikki_albums/base/app_state.dart";
+import "package:nikki_albums/modules/game/presentation/game_selector.dart";
 import "package:nikki_albums/gen/rust/config/game.dart";
 import "package:nikki_albums/gen/app_icons.dart";
+import "package:nikki_albums/utils/extension.dart";
 
 import "package:flutter/widgets.dart";
 
@@ -216,34 +218,56 @@ class WindowControlsButton extends StatelessWidget{
 
 class GameSelectorButton extends ConsumerWidget{
   final FPopoverController controller;
+  final Widget missing;
 
   const GameSelectorButton({
     super.key,
     required this.controller,
+    required this.missing,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref){
     final DeviceGameSession? deviceGameSession = ref.watch(appStateProvider.select((p) => p.selectedDeviceGame));
 
-    String account = "Open popover";
-    // if(gameSession != null){
-    //   final PluginManager manager = ref.watch(pluginManagerProvider);
-    //   final String pluginUuid = GameHelper.getUuidByUniqueId(gameSession.game.uniqueId);
-    //   final PluginRunner runner = manager.getInstanceRunnerByUuid(pluginUuid);
-    //   runner.getAccountName(NNativeFileSystem.connect(gameSession.game.installPath), gameSession.game, gameSession.account);
-    // }
-
-    return FButton(
+    final Widget missing = FButton(
       variant: .outline,
       size: .sm,
       mainAxisSize: .min,
       onPress: controller.toggle,
-      child: Row(
-        children: [
-          Text(deviceGameSession?.account ?? 'Open popover'),
-        ],
-      ),
+      child: this.missing,
+    );
+
+    if(deviceGameSession == null){
+      return missing;
+    }
+
+    return GameSelectorButtonBuilder(
+      deviceGameSession: deviceGameSession,
+      missingPlugin: missing,
+      builder: (Widget? image, Widget text, Widget? child){
+        return SizedBox(
+          height: titleBarButtonHeight,
+          child: FButton(
+            variant: .outline,
+            size: .sm,
+            mainAxisSize: .min,
+            onPress: controller.toggle,
+            child: Row(
+              spacing: 4,
+              children: <Widget>[
+                ?image.let((Widget widget){
+                  return ClipRRect(
+                    borderRadius: const .all(.circular(4)),
+                    child: widget,
+                  );
+                }),
+                text,
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
