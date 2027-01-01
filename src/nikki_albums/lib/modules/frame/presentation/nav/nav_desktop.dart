@@ -1,11 +1,13 @@
 
-import "package:flutter/material.dart";
+import "package:nikki_albums/base/app_router.dart";
+
+import "package:flutter/foundation.dart";
 import "package:flutter/widgets.dart";
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:forui/forui.dart";
 import "package:go_router/go_router.dart";
-import "package:nikki_albums/base/app_router.dart";
+import "package:easy_localization/easy_localization.dart";
 
 
 class DesktopSidebar extends ConsumerWidget{
@@ -159,7 +161,6 @@ class DesktopSidebar extends ConsumerWidget{
         ),
 
 
-
         FSidebarGroup(
           label: const Text('其他'),
           children: [
@@ -176,68 +177,21 @@ class DesktopSidebar extends ConsumerWidget{
             _buildLeafFSidebarItem(
               path: AppRoutes.plugin,
               icon: const Icon(FLucideIcons.settings),
-              label: const Text('插件'),
+              label: Text(context.tr("nav.plugin")),
             ),
-            FSidebarItem(
+            _buildLeafFSidebarItem(
+              path: AppRoutes.settings,
               icon: const Icon(FLucideIcons.settings),
-              label: const Text('设置'),
-              onPress: () {},
+              label: Text(context.tr("nav.setting")),
             ),
+            if(kDebugMode)
+              _buildLeafFSidebarItem(
+                path: AppRoutes.debug,
+                icon: const Icon(FLucideIcons.bug),
+                label: Text("Debug"),
+              ),
           ],
         ),
-
-        // FSidebarGroup(
-        //   label: const Text('Overview'),
-        //   children: [
-        //     FSidebarItem(
-        //       icon: const Icon(FLucideIcons.school),
-        //       label: const Text('Getting Started'),
-        //       initiallyExpanded: true,
-        //       onPress: () {},
-        //       children: [
-        //         FSidebarItem(
-        //           label: const Text('Installation'),
-        //           selected: true,
-        //           onPress: () {},
-        //         ),
-        //         FSidebarItem(label: const Text('Themes'), onPress: () {}),
-        //         FSidebarItem(label: const Text('Typography'), onPress: () {}),
-        //       ],
-        //     ),
-        //     FSidebarItem(
-        //       icon: const Icon(FLucideIcons.code),
-        //       label: const Text('API Reference'),
-        //       onPress: () {},
-        //     ),
-        //     FSidebarItem(
-        //       icon: const Icon(FLucideIcons.box),
-        //       label: const Text('Pub Dev'),
-        //       onPress: () {},
-        //     ),
-        //   ],
-        // ),
-        // FSidebarGroup(
-        //   action: const Icon(FLucideIcons.plus),
-        //   onActionPress: () {},
-        //   label: const Text('Widgets'),
-        //   children: [
-        //     FSidebarItem(
-        //       icon: const Icon(FLucideIcons.circleSlash),
-        //       label: const Text('Divider'),
-        //       onPress: () {},
-        //     ),
-        //     FSidebarItem(
-        //       icon: const Icon(FLucideIcons.scaling),
-        //       label: const Text('Resizable'),
-        //       onPress: () {},
-        //     ),
-        //     FSidebarItem(
-        //       icon: const Icon(FLucideIcons.layoutDashboard),
-        //       label: const Text('Scaffold'),
-        //       onPress: () {},
-        //     ),
-        //   ],
-        // ),
       ],
     );
   }

@@ -193,6 +193,17 @@ final List<StatefulShellBranch> appShellRoutes = <StatefulShellBranch>[
       ),
     ],
   ),
+  StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: AppRoutes.debug,
+        name: AppRoutes.debugName,
+        builder: (BuildContext context, GoRouterState state){
+          return DebugPage();
+        },
+      ),
+    ],
+  ),
 ];
 
 
