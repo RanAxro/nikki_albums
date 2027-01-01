@@ -8,6 +8,7 @@ import "../model/plugin_instance.dart";
 import "package:nikki_albums/base/app_state.dart";
 import "package:nikki_albums/gen/rust/config/plugin.dart";
 import "package:nikki_albums/gen/rust/config/game.dart";
+import "package:nikki_albums/utils/extension.dart";
 
 import "dart:convert";
 
@@ -136,15 +137,27 @@ class PluginManager{
     }
   }
 
-  PluginRunner getInstanceRunner(Plugin plugin){
-    return _pluginInstances.firstWhere((PluginInstance instance) => instance.plugin == plugin).runner;
+  PluginRunner? getInstanceRunner(Plugin plugin){
+    return _pluginInstances.firstWhereOrNull((PluginInstance instance) => instance.plugin == plugin)?.runner;
   }
 
-  PluginRunner getInstanceRunnerBySource(PluginSource source){
-    return _pluginInstances.firstWhere((PluginInstance instance) => instance.plugin.source == source).runner;
+  PluginRunner? getInstanceRunnerBySource(PluginSource source){
+    return _pluginInstances.firstWhereOrNull((PluginInstance instance) => instance.plugin.source == source)?.runner;
   }
 
-  PluginRunner getInstanceRunnerByUuid(String uuid){
-    return _pluginInstances.firstWhere((PluginInstance instance) => instance.info.uuid == uuid).runner;
+  PluginRunner? getInstanceRunnerByUuid(String uuid){
+    return _pluginInstances.firstWhereOrNull((PluginInstance instance) => instance.info.uuid == uuid)?.runner;
+  }
+
+  PluginInstance? getInstance(Plugin plugin){
+    return _pluginInstances.firstWhereOrNull((PluginInstance instance) => instance.plugin == plugin);
+  }
+
+  PluginInstance? getInstanceBySource(PluginSource source){
+    return _pluginInstances.firstWhereOrNull((PluginInstance instance) => instance.plugin.source == source);
+  }
+
+  PluginInstance? getInstanceByUuid(String uuid){
+    return _pluginInstances.firstWhereOrNull((PluginInstance instance) => instance.info.uuid == uuid);
   }
 }

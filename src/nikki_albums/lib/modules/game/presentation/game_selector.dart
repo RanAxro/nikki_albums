@@ -1,6 +1,7 @@
 
 import "device_game_picker.dart";
 import "custom_account_adder.dart";
+import "../domain/game_instance.dart";
 import "package:nikki_albums/base/app_state.dart";
 import "package:nikki_albums/modules/n_general_file_system/domain/n_general_file_system.dart";
 import "package:nikki_albums/modules/plugin/plugin.dart";
@@ -10,6 +11,7 @@ import "package:nikki_albums/modules/config_helper/model/image_rule.dart";
 import "package:nikki_albums/gen/rust/config/game.dart";
 import "package:nikki_albums/gen/rust/config/rules/icon_rule.dart";
 import "package:nikki_albums/gen/rust/config/rules/text_rule.dart";
+import "package:nikki_albums/utils/extension.dart";
 
 import "package:flutter/widgets.dart";
 
@@ -17,7 +19,6 @@ import "package:hooks_riverpod/hooks_riverpod.dart";
 import "package:forui/forui.dart";
 import "package:forui_hooks/forui_hooks.dart";
 import "package:path/path.dart" as p;
-
 
 
 const _menuGroupId = [];
@@ -88,7 +89,8 @@ List<FTileGroupMixin> buildGameMenu({
       tileBuilder: (BuildContext context, int index){
         final GameRegistry gameRegistry = registeredGame[index];
         final String pluginUuid = gameRegistry.ownership;
-        final PluginRunner runner = manager.getInstanceRunnerByUuid(pluginUuid);
+        // registeredGame 确保 runner一定存在
+        final PluginRunner runner = manager.getInstanceRunnerByUuid(pluginUuid)!;
         final NNativeFileSystem fsHandler = NNativeFileSystem.connect("");
         final String uniqueId = GameHelper.generateUniqueId(pluginUuid, gameRegistry.uuid);
 
@@ -522,5 +524,76 @@ List<FTileGroupMixin> buildAccountMenu({
   ];
 }
 
+class GameSelectorButtonBuilder extends ConsumerWidget{
+  final DeviceGameSession deviceGameSession;
+  final Widget missingPlugin;
+  final Widget Function(Widget? image, Widget text, Widget? child) builder;
+  final Widget? child;
 
+  const GameSelectorButtonBuilder({
+    super.key,
+    required this.deviceGameSession,
+    required this.missingPlugin,
+    required this.builder,
+    this.child,
+  });
 
+  @override
+  Widget build(BuildContext context, WidgetRef ref){
+    final List<DeviceGameAccountNote> accountNotes = ref.watch(appStateProvider.select((AppState p) => p.accountNote));
+
+    final List<GameInstance> gameInstances = ref.watch(appStateProvider.select((s) => s.gameInstances));
+    final GameInstance? gameInstance = gameInstances.firstWhereOrNull((g) => g.deviceGame == deviceGameSession.deviceGame)
+      ?? tryGenerateGameInstance(deviceGameSession.deviceGame, ref.read(pluginManagerProvider));
+
+    final String pluginUuid = GameHelper.getUuidByUniqueId(deviceGameSession.deviceGame.uniqueId);
+    final PluginManager manager = ref.watch(pluginManagerProvider);
+    final PluginRunner? runner = manager.getInstanceRunnerByUuid(pluginUuid);
+
+    final String? account = deviceGameSession.account;
+    if(gameInstance == null || account == null){
+      if(runner == null){
+        return missingPlugin;
+      }
+
+      final TextRule deviceGameName = runner.getDeviceGameName(deviceGameSession.deviceGame);
+      final Widget text = Text(TextRuleHelper.resolve(deviceGameName, context: context, pluginUuid: pluginUuid));
+
+      final IconRule? deviceGameIcon = runner.getDeviceGameIcon(deviceGameSession.deviceGame);
+      if(deviceGameIcon == null){
+        return builder(null, text, child);
+      }
+
+      final Widget image = IconRuleHelper.resolve(deviceGameIcon, reader: runner.reader);
+      return builder(image, text, child);
+    }
+
+    return FutureBuilder<ImageRule?>(
+      future: gameInstance.getAccountAvatar(account),
+      builder: (BuildContext context, AsyncSnapshot<ImageRule?> snapshot){
+        final Widget text = FutureBuilder<TextRule?>(
+          future: gameInstance.getAccountName(account),
+          builder: (BuildContext context, AsyncSnapshot<TextRule?> snapshot){
+            final String? note = accountNotes.firstWhereOrNull((DeviceGameAccountNote n) => n.deviceGameAccount.account == account)?.note;
+
+            if(snapshot.connectionState == ConnectionState.none || snapshot.connectionState == ConnectionState.waiting){
+              return const FCircularProgress();
+            }
+            if(snapshot.hasError || snapshot.data == null){
+              return Text(note == null ? account : "$note ($account)");
+            }
+            final String text = TextRuleHelper.resolve(snapshot.data!, context: context, pluginUuid: pluginUuid);
+            return Text(note == null ? text : "$note ($text)");
+          },
+        );
+
+        if(snapshot.data == null){
+          return builder(null, text, child);
+        }
+
+        final Widget image = ImageRuleHelper.resolve(snapshot.data!);
+        return builder(image, text, child);
+      },
+    );
+  }
+}
