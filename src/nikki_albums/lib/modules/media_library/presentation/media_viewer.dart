@@ -107,7 +107,7 @@ class MediaViewer<T extends MediaItem> extends HookWidget{
                         width: 80,
                         child: MediaViewerNavigationButton(
                           onTrigger: (){
-                            controller.next();
+                            controller.previous();
                           },
                           child: Container(
                             width: 30,
