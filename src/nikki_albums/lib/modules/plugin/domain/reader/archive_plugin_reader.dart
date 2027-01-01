@@ -1,13 +1,13 @@
 
 import "reader.dart";
 import "package:nikki_albums/gen/rust/config/plugin.dart";
-import "package:nikki_albums/gen/rust/archive/zip/zip_archive.dart";
+import "package:nikki_albums/gen/rust/archive/archive.dart";
 
 import "dart:typed_data";
 
 
 class ArchivePluginReader extends PluginReader{
-  final ZipArchive _archive;
+  final Archive _archive;
 
   const ArchivePluginReader(this._archive);
 

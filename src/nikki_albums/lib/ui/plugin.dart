@@ -18,7 +18,7 @@ Future<void> scanPlugin(WidgetRef ref) async{
   final Directory dir = Directory(path);
   final manager = ref.read(pluginManagerProvider);
   await for(final entity in dir.list()){
-    final Plugin plugin = Plugin(entity);
+    final Plugin plugin = Plugin(PluginSource.fs(entity));
     manager.set(plugin, true);
   }
   await manager.reload();
@@ -164,7 +164,7 @@ class _PluginManagementListState extends ConsumerState<PluginManagementList>{
                           //   ),
                           // ),
                           Text(
-                            data.plugin.position.path,
+                            data.plugin.toString(),
                             style: theme.typography.body.sm.copyWith(
                               color: theme.colors.mutedForeground,
                             ),

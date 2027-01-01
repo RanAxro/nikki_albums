@@ -2,6 +2,7 @@
 import "plugin.dart";
 import "reader/reader.dart";
 import "runner/runner.dart";
+import "../model/plugin_source.dart";
 import "../model/event_handler.dart";
 import "../model/plugin_instance.dart";
 import "package:nikki_albums/base/app_state.dart";
@@ -12,7 +13,6 @@ import "dart:convert";
 
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:riverpod_annotation/riverpod_annotation.dart";
-import "package:path/path.dart" as p;
 
 part "plugin_manager.g.dart";
 
@@ -36,8 +36,8 @@ class PluginManager{
   bool contain(Plugin plugin){
     return _pluginState.containsKey(plugin);
   }
-  bool containByPath(String path){
-    return _pluginState.keys.any((plugin) => p.equals(plugin.position.path, path));
+  bool containBySource(PluginSource source){
+    return _pluginState.keys.any((Plugin plugin) => plugin.source == source);
   }
   void set(Plugin plugin, [bool usable = true]){
     _ref.read(appStateProvider.notifier).setAppStateWith(
@@ -140,8 +140,8 @@ class PluginManager{
     return _pluginInstances.firstWhere((PluginInstance instance) => instance.plugin == plugin).runner;
   }
 
-  PluginRunner getInstanceRunnerByPath(String path){
-    return _pluginInstances.firstWhere((PluginInstance instance) => p.equals(instance.plugin.position.path, path)).runner;
+  PluginRunner getInstanceRunnerBySource(PluginSource source){
+    return _pluginInstances.firstWhere((PluginInstance instance) => instance.plugin.source == source).runner;
   }
 
   PluginRunner getInstanceRunnerByUuid(String uuid){
